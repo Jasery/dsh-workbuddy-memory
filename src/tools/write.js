@@ -5,6 +5,34 @@ import { probeEnvironment } from '../env.js'
 import { resolveCwd } from '../inject.js'
 import { TARGETS } from '../write/store.js'
 
+/** Render the write value for the model without the presentation-only diff. */
+function renderWriteResult(_args, value) {
+  const visible = value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'diff'))
+    : value
+  return [{ type: 'text', text: JSON.stringify(visible, null, 2) }]
+}
+
+/** Keep only a well-formed applied diff from replayed or older metadata. */
+function diffsFromMeta(meta) {
+  if (!meta || typeof meta !== 'object' || !Array.isArray(meta.diffs)) return undefined
+  const diffs = []
+  for (const diff of meta.diffs) {
+    if (!diff || typeof diff.path !== 'string' || typeof diff.newText !== 'string') return undefined
+    if (diff.oldText !== null && typeof diff.oldText !== 'string') return undefined
+    diffs.push({ path: diff.path, oldText: diff.oldText, newText: diff.newText })
+  }
+  return diffs.length > 0 ? diffs : undefined
+}
+
+function presentWriteResult(args, result) {
+  if (result.isError) return undefined
+  const diffs = diffsFromMeta(result.meta)
+  if (!diffs) return undefined
+  const verb = args.match === undefined ? 'Append to' : args.mode === 'remove' ? 'Remove from' : 'Edit'
+  return { card: 'diff', title: `${verb} WorkBuddy memory`, diffs }
+}
+
 /**
  * @param {object} deps
  * @param {object} deps.cfg
@@ -29,8 +57,16 @@ export function appendTool({ cfg, store, ctx }) {
     },
     output: {
       schema: { type: 'object', additionalProperties: true },
-      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+      render: renderWriteResult,
+      presentationMeta: (_args, value) => (value?.ok === true && value.diff ? { diffs: [value.diff] } : null),
     },
+    presentCall: (args) => ({
+      card: 'generic',
+      title: 'Append to WorkBuddy memory',
+      kind: 'edit',
+      rawInput: { target: args.target, section: args.section ?? null, date: args.date ?? null },
+    }),
+    presentResult: presentWriteResult,
     async execute(args, exec) {
       const probe = probeEnvironment({ cfg, cwd: resolveCwd({ agent: exec?.agent }, ctx) ?? null, detail: false })
       return store.append(
@@ -66,8 +102,16 @@ export function editTool({ cfg, store, ctx }) {
     },
     output: {
       schema: { type: 'object', additionalProperties: true },
-      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+      render: renderWriteResult,
+      presentationMeta: (_args, value) => (value?.ok === true && value.diff ? { diffs: [value.diff] } : null),
     },
+    presentCall: (args) => ({
+      card: 'generic',
+      title: 'Edit WorkBuddy memory',
+      kind: 'edit',
+      rawInput: { target: args.target, section: args.section, mode: args.mode ?? 'replace', date: args.date ?? null },
+    }),
+    presentResult: presentWriteResult,
     async execute(args, exec) {
       const probe = probeEnvironment({ cfg, cwd: resolveCwd({ agent: exec?.agent }, ctx) ?? null, detail: false })
       return store.edit(

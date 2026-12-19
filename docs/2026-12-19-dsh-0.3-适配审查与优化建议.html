@@ -257,17 +257,17 @@
 <div class="top-rule"></div>
 <div class="wrap">
   <header class="hero">
-    <div class="eyebrow"><span><span class="dot"></span>DSH PLUGIN AUDIT · 复查版</span><span>2026-12-19 · 21:58 · Asia/Shanghai</span></div>
+    <div class="eyebrow"><span><span class="dot"></span>DSH PLUGIN AUDIT · 修复后更新</span><span>2026-12-19 · Asia/Shanghai</span></div>
     <h1>DSH 0.3 适配审查<br><em>dsh-workbuddy-memory</em></h1>
-    <p class="lede">从 0.2.7 到 0.3.0-rc.4：运行时还活着，但认证栅栏、测试与兼容性声明已经落后；原生工具卡片、<code>/memory</code> 命令和本地化元数据是 0.3 里最值得加的三样东西。</p>
+    <p class="lede">修复已落地：P0/P1 收尾，五个工具接入原生卡片并加并发声明，只读的 <code>/memory</code> 命令已实现；505 / 505 自动测试在 0.2.2-rc.2 与 0.3.0-rc.4 两套宿主包下均通过。</p>
     <div class="verdict-row">
-      <div class="verdict ok"><span class="k">运行态</span><strong>插件在线</strong><small>0.2.7 · 5 个模型工具 · 3 个客户端入口 active</small></div>
-      <div class="verdict warn"><span class="k">测试</span><strong>492 / 494</strong><small>2 条失败与 0.3 无关：日期炸弹 + macOS 大小写假设</small></div>
-      <div class="verdict bad"><span class="k">P0 待办</span><strong>1 个 P0</strong><small>工作区已同步（原 P0-A 已解决）；面板路由仍调用已移除的认证 API</small></div>
-      <div class="verdict mark"><span class="k">最适合加</span><strong>3 个新特性</strong><small>原生工具卡片与并发 · <code>/memory</code> 命令 · locale meta</small></div>
+      <div class="verdict ok"><span class="k">自动测试</span><strong>505 / 505</strong><small>0.2.2-rc.2 与 0.3.0-rc.4 宿主包结果相同；Node 24.22.3；本地未改动 CI</small></div>
+      <div class="verdict ok"><span class="k">P0 待办</span><strong>0 个</strong><small>P0-A 同步仓库、P0-B owner 校验均已解决</small></div>
+      <div class="verdict mark"><span class="k">新特性</span><strong>已实现 2 类</strong><small>五个工具原生卡片 + 只读并发 · <code>/memory</code> 只读命令</small></div>
+      <div class="verdict warn"><span class="k">未做 / 待定</span><strong>CI · 版本号</strong><small>CI 工作流未改；版本仍 0.2.7；未做 live UI 验证 · exec-host 未做</small></div>
     </div>
     <nav class="toc" aria-label="目录">
-      <a href="#drift">01 复查更新</a>
+      <a href="#drift">01 修复更新</a>
       <a href="#evidence">02 实测记录</a>
       <a href="#findings">03 问题与修复</a>
       <a href="#features">04 适合加的新特性</a>
@@ -279,10 +279,11 @@
 
   <main>
     <div class="alert" id="drift">
-      <span class="alert-tag">复查更新 · 2026-12-19 21:58</span>
-      <h2>工作区已同步到真仓库；代码未变，旧结论仍成立</h2>
-      <p>你在 21:56 把工作区换成了 GitHub 真仓库：现在 HEAD = <code>143f80c</code>（main，与 <code>origin/main</code> 一致，含 0.2.7 源码与上一版报告），<code>origin</code> 已恢复，<code>package.json</code> 为 0.2.7，旧原型已不在。上次的 <strong>P0-A 已解决</strong>，本报告从 2 个 P0 更新为 <strong>1 个 P0 待办</strong>。</p>
-      <p>但本次复查发现：从 <code>v0.2.7</code> 到当前 HEAD 只有那份审查报告一个文件变化，<strong>没有新的代码修复</strong>。因此 P0-B（路由认证 / owner 校验）、P1-C（两条测试失败）、P1-D（兼容性声明）、P1-E（locale meta）全部仍待处理；实测环境仍是 DSH 0.3.0-rc.4，复跑结果仍为 492 / 494。</p>
+      <span class="alert-tag">修复结果 · 2026-12-19</span>
+      <h2>按逐项确认的范围实施完成；P0/P1 收尾，两项新特性落地</h2>
+      <p>已修复：所有 <code>/workbuddy-memory/*</code> 路由显式 <code>auth: 'required'</code>，在 DSH 0.2.3-alpha.1+ 上只接受 <code>peer.principal.kind === 'owner'</code>；更早的 0.2.x 没有 peer 参数，仅在旧 <code>connection.requestRejection</code> 存在时走旧栅栏，否则 fail closed；prune 测试改用相对日期、guard 测试按真实文件系统大小写规则断言；<code>engines.dsh</code> 收紧为 <code>&gt;=0.2.0 &lt;0.4.0</code>；locale 增加 <code>meta.title</code> / <code>meta.description</code>。</p>
+      <p>已实现：五个工具全部声明原生卡片（<code>memory_status</code> 摘要、<code>memory_read</code> 行号窗口、<code>memory_search</code> 分组命中、<code>memory_append</code> / <code>memory_edit</code> 应用 diff）；只读三工具加 <code>isConcurrencySafe</code>；新增只读 <code>/memory status | search &lt;字面串&gt; | read &lt;目标&gt; [小节]</code> 命令。模型可见的 JSON 结果保持原样（展示字段在 render 中剔除）。</p>
+      <p>结果：本地全量测试 <strong>505 / 505 通过</strong>（macOS，Node 24.22.3），0.2.2-rc.2 与 0.3.0-rc.4 两套 <code>@deepseek-ai/*</code> 包结果相同。按你的决定未改 CI 工作流、未升版本号（仍为 <strong>0.2.7</strong>）、未链接 desktop profile，因此 live 插件仍是 npm 安装的 0.2.7（不包含本轮实现），卡片与命令的桌面渲染未实测；exec-host、schedule 提醒、<code>settings.configure</code> 与 <code>meta.detail</code> 预览图未做。详见 <code>docs/implementation-notes.md</code> §18。</p>
     </div>
 
     <section id="evidence">
@@ -292,30 +293,30 @@
           <thead><tr><th>检查项</th><th>结果</th><th>怎么得到的</th></tr></thead>
           <tbody>
             <tr><td>运行中的 DSH</td><td><strong>0.3.0-rc.4</strong></td><td><code>Runtime.getVersion</code> 与应用 <code>Info.plist</code> 一致</td></tr>
-            <tr><td>profile 内的包</td><td><strong>dsh-workbuddy-memory@0.2.7</strong> · enabled</td><td><code>plugin_manager list_bundles</code>；<code>~/.dsh/profiles/desktop/package.json</code></td></tr>
+            <tr><td>profile 内的包</td><td><strong>dsh-workbuddy-memory@0.2.7</strong> · enabled</td><td><code>plugin_manager list_bundles</code>；profile 仍加载 npm 0.2.7，本轮本地改动未链接安装</td></tr>
             <tr><td>模型工具</td><td><strong>5 个全部可用</strong></td><td><code>cordis_inspect</code> Host · <code>Tool.listTools</code>：<code>memory_status</code>、<code>memory_read</code>、<code>memory_search</code>、<code>memory_append</code>、<code>memory_edit</code></td></tr>
             <tr><td>客户端界面</td><td><strong>3 个入口 active</strong></td><td><code>cordis_inspect</code> Client · <code>Slots.listSubTree</code>：<code>sidebar.panellist</code>、<code>sidebar.right.pane.tab</code>、<code>plugins.bundle.config</code> 都看到 <code>dsh-workbuddy-memory</code> occupant</td></tr>
             <tr><td>面板 HTTP 路由</td><td><strong>401 without browser auth</strong></td><td><code>curl http://127.0.0.1:59042/workbuddy-memory/state</code> → 401，宿主默认 <code>auth:'required'</code> 生效</td></tr>
-            <tr><td>单测 · 0.3 工具包</td><td><strong>492 pass / 2 fail</strong></td><td>21:58 复查复跑（临时副本；宿主自带的 0.3.0-rc.4 <code>@deepseek-ai/*</code> 包；Node 24.22.3，Electron as Node）</td></tr>
-            <tr><td>单测 · 0.2 基线</td><td><strong>492 pass / 2 fail</strong></td><td>21:58 复跑；同一副本改用原 <code>package-lock.json</code> 的 <code>dsh-tools@0.2.2-rc.2</code>；失败项完全相同</td></tr>
-            <tr><td>当前工作区</td><td><strong>0.2.7 · 已同步 origin/main</strong></td><td>HEAD = origin/main = <code>143f80c</code>；<code>origin</code> 已配置；<code>package.json</code> → 0.2.7</td></tr>
-            <tr><td>与 v0.2.7 的代码差异</td><td><strong>无（仅 docs 报告）</strong></td><td><code>git diff --name-only v0.2.7..HEAD</code> 只列出 <code>docs/2026-12-19-dsh-0.3-适配审查与优化建议.html</code></td></tr>
+            <tr><td>单测 · 0.3 工具包</td><td><strong>505 pass / 0 fail</strong></td><td>修复后临时副本；宿主自带的 0.3.0-rc.4 <code>@deepseek-ai/*</code> 包；Node 24.22.3，Electron as Node</td></tr>
+            <tr><td>单测 · 0.2 基线</td><td><strong>505 pass / 0 fail</strong></td><td>修复后同一副本改用原 <code>package-lock.json</code> 的 <code>dsh-tools@0.2.2-rc.2</code>；结果相同</td></tr>
+            <tr><td>当前工作区</td><td><strong>0.2.7 源码 + 本轮修复</strong></td><td>基于 GitHub main <code>143f80c</code>（含 0.2.7）；本轮改动未升版本号、未链接 profile</td></tr>
+            <tr><td>与 v0.2.7 的差异</td><td><strong>修复 + 新特性 + 文档</strong></td><td><code>src/</code>（routes、tools、commands、client 等）、<code>tests/</code>、<code>locale/</code>、<code>package.json</code> / lock、docs；详见实现笔记 §18</td></tr>
           </tbody>
         </table>
       </div>
       <div class="card flat" style="margin-top:14px">
         <div class="testbar">
-          <div class="testbar-label"><span>plugin test suite against DSH 0.3.0-rc.4 packages</span><strong>492 / 494 pass（99.6%）</strong></div>
-          <div class="bar" role="img" aria-label="492 passed, 2 failed out of 494 tests"><span class="pass"></span><span class="fail"></span></div>
-          <div class="testbar-note">两条失败在 0.2.2 基线上同样出现 → 不是 0.3 回归，而是仓库里本来就存在的时间依赖与 macOS 假设。详见 P1-C。</div>
+          <div class="testbar-label"><span>plugin test suite · 0.2.2-rc.2 and 0.3.0-rc.4 host packages</span><strong>505 / 505 pass（100%）</strong></div>
+          <div class="bar" role="img" aria-label="505 passed, 0 failed out of 505 tests"><span class="pass" style="width:100%"></span></div>
+          <div class="testbar-note">修复后复跑：两套宿主包都 505 / 505；原先的日期炸弹与 macOS 大小写假设已修。未改 CI 工作流，本轮只在本地跑测试。</div>
         </div>
-        <p class="small muted mb0">边界：这是插件自带测试（用 0.3 的 <code>@deepseek-ai/dsh-tools</code> 与相关包），不是完整的 0.3 宿主启动 / 桌面 UI 点击回归；运行态检查是只读观察，没有改动 profile 或插件代码。</p>
+        <p class="small muted mb0">边界：这是插件自带测试（用 0.3 的 <code>@deepseek-ai/dsh-tools</code> 与相关包），不是完整的 0.3 宿主启动 / 桌面 UI 点击回归；本轮未链接 desktop profile，卡片与 <code>/memory</code> 的桌面渲染尚未实测。</p>
       </div>
     </section>
 
     <section id="findings">
       <div class="sec-head"><span class="sec-num">03 / FINDINGS</span><h2>问题与修复</h2></div>
-      <p class="muted">按「问题的描述 → 影响的范围 → 相关代码 → 修复方案」组织；P0 建议先确认再做，P1 进下一个迭代。P0-A 已在 2026-12-19 21:56 随工作区同步解决，保留记录便于对照。</p>
+      <p class="muted">按「问题的描述 → 影响的范围 → 相关代码 → 修复方案」组织；下方保留问题记录与修复方案原文，并在每项旁标注本轮处理状态。P0-A 随仓库同步解决，P0-B、P1-C、P1-D（engines）、P1-E 与 P2-F/G 均已按确认范围实施。</p>
 
       <article class="card">
         <div class="finding-head">
@@ -335,56 +336,56 @@
         <div class="finding-head">
           <span class="pill p0">P0 · B</span>
           <h3>面板路由的认证栅栏调用已被移除的 API，且没有 owner Peer 校验</h3>
-          <span class="pill verify">已验证</span>
+          <span class="pill verify">已修复 · 自动测试通过</span>
         </div>
-        <div class="finding-sub">DSH 自 <strong>0.2.2-rc.2</strong> 起移除了 <code>connection.requestRejection</code>；0.3.0-rc.4 运行时的 connection 服务里已无此方法。</div>
+        <div class="finding-sub">DSH 自 <strong>0.2.3-alpha.1</strong> 起引入 <code>auth</code> / <code>peer</code> 并移除了 <code>connection.requestRejection</code>；0.3.0-rc.4 运行时的 connection 服务里已无此方法。此前更正：该项不是 0.2.2-rc.2 引入的；升级指南目录名 <code>v0.2.2-rc.2</code> 指向的是从 rc.2 升级到下一版的变更，包源码核对显示 0.2.3-alpha.1 才有新 API。</div>
         <div class="four">
           <div><h4>问题的描述</h4><p><code>trustRejection()</code> 查找 <code>connection.requestRejection</code>；找不到就静默返回 <code>undefined</code>。路由注册没写 <code>auth</code>（靠宿主默认 <code>required</code> 拒绝未认证请求，实测 401），handler 也不接收第三个 <code>peer</code> 参数，因此不校验 <code>peer.principal.kind === 'owner'</code>。旧的注释和实现笔记仍把它描述为「宿主信任栅栏」。</p></div>
           <div><h4>影响的范围</h4><p>未认证访问被宿主挡住，但<strong>任何已认证的非 owner Peer</strong>（如远程配对设备）仍可 GET <code>/workbuddy-memory/state</code>、<code>/content</code>、<code>/revisions</code> 读取全部记忆，并可在未只读、<code>ui.allowWriteActions</code> 开启时 POST <code>/action</code> 改写记忆。DSH 升级指南明确要求直接管理类 handler 要求 owner Peer。</p></div>
           <div><h4>相关代码</h4><p class="refs"><code>src/host/routes.js:62-76</code> <code>trustRejection</code><br><code>src/host/routes.js:645-648</code> <code>server.register</code> / handler<br><code>src/host/routes.js:657-673</code> <code>/action</code> 分支<br>DSH <code>dsh-host-webserver/src/index.ts:122-124, 784-791</code><br>参考实现 <code>dsh-host-open-in-app/src/index.ts:173-185</code>（<code>peer?.principal.kind !== 'owner'</code> → 403）</p></div>
-          <div><h4>修复方案</h4><p>① 注册路由显式写 <code>auth: 'required'</code>；② handler 改为 <code>(req, res, peer)</code>，入口校验 <code>peer?.principal?.kind === 'owner'</code>，不是 owner 就 403；③ 删除/替换 <code>trustRejection</code> 旧路径与过时注释，保留 <code>sameOrigin</code> 作附加防线；④ 写路由必须 owner，只读路由若要放宽需单独白名单；⑤ 补 peer 缺失 / 非 owner / owner 三种测试，并更新实现笔记 §15.7。</p></div>
+          <div><h4>修复方案</h4><p>已按①–⑤实施，并补了旧版兼容回退：注册路由显式写 <code>auth: 'required'</code>；handler 改为 <code>(req, res, peer)</code>，有 peer 时仅 <code>peer?.principal?.kind === 'owner'</code> 放行，否则 403 <code>owner_required</code>；peer 缺失（0.2.3-alpha.1 之前的宿主）时仅当旧 <code>connection.requestRejection</code> 存在才走旧栅栏（401/403 透传、异常 fail closed），现代宿主缺 peer 仍 403；保留 <code>sameOrigin</code> 作附加防线；补 peer 缺失 / 非 owner / owner / legacy 回退测试，并更新实现笔记 §15.7、§18.1。<br><span class="small muted">仅自动测试验证，未链接 profile 做实机请求验证；旧宿主无法做 owner 级校验（旧 API 没有 peer）。</span></p></div>
         </div>
       </article>
 
       <article class="card">
         <div class="finding-head">
           <span class="pill p1">P1 · C</span>
-          <h3>测试今天一跑就红：日期炸弹 + macOS 大小写假设（CI 现有矩阵会撞第一个）</h3>
-          <span class="pill verify">已验证</span>
+          <h3>测试曾因日期炸弹与 macOS 大小写假设失败（已修复）</h3>
+          <span class="pill verify">已修复 · 505/505</span>
         </div>
         <div class="four">
           <div><h4>问题的描述</h4><p>① <code>tests/tools.test.mjs:371</code> 的 prune 测试用真实时间 + <code>beforeDays: 30</code>，fixture 第 31 行写死 <code>2026-11-08.md</code>；到 2026-12-09 之后它已超过 30 天，候选多出 <code>2026-11-08</code>，而断言只期望 <code>['2026-01-02']</code>。② <code>tests/guard.test.mjs:223-235</code> 假设只有 Windows 大小写不敏感；macOS 默认 APFS 同样不敏感，<code>.WORKBUDDY</code> 解析到 <code>.workbuddy</code>，守卫正确拒绝，但测试在非 win32 断言 <code>undefined</code>。</p></div>
           <div><h4>影响的范围</h4><p>CI（Ubuntu Node 20/22/24、Windows Node 24）都会撞第一个日期炸弹；<code>publish.yml</code> 里发布前也跑 <code>npm test</code>，从 12 月上旬起会阻塞发版。第二个只在 macOS 本地出现，CI 没有 macOS runner 所以看不到。两个失败在 0.2.2 基线上同样存在，别误判成 0.3 破坏。</p></div>
           <div><h4>相关代码</h4><p class="refs"><code>tests/tools.test.mjs:31</code>（写死日期 fixture）<br><code>tests/tools.test.mjs:371-381</code><br><code>tests/guard.test.mjs:223-235</code><br><code>.github/workflows/ci.yml:28-36</code><br><code>package.json</code> → <code>"test": "node --test"</code></p></div>
-          <div><h4>修复方案</h4><p>测试不依赖真实时钟：给 prune 测试注入固定 <code>now</code>（store 或 <code>ageInDays</code> 留出测试缝），或把 fixture 改为相对今天生成的动态日期；最好把所有写死日期都改成相对日期。guard 测试按实际文件系统是否大小写敏感决定期望（darwin 跳过或另写等价断言），并在 CI 增加 macOS Node 24 job。修完先本地跑 494 条。</p></div>
+          <div><h4>修复方案与结果</h4><p>已修：<code>tests/tools.test.mjs</code> 的 prune 测试改用相对今天的 <code>dayStamp(-45)</code> / <code>dayStamp(-1)</code> fixture，并移除 fixture 的固定日期旧笔记；<code>tests/guard.test.mjs</code> 按 <code>existsSync(join(cwd, '.WORKBUDDY'))</code> 判断文件系统是否大小写不敏感。按决定未改 CI 工作流、未加 macOS job。修复后本地 505 / 505 通过（见实现笔记 §18.2）。</p></div>
         </div>
       </article>
 
       <article class="card">
         <div class="finding-head">
           <span class="pill p1">P1 · D</span>
-          <h3>兼容性声明没有上界，CI 没有一条用 0.3 宿主包验证</h3>
-          <span class="pill verify">源码核对</span>
+          <h3>兼容性声明没有上界（已收紧）；CI 仍没有 0.3 宿主包 / macOS 任务（本次按决定不改）</h3>
+          <span class="pill verify">部分处理</span>
         </div>
         <div class="four">
-          <div><h4>问题的描述</h4><p><code>engines.dsh</code> 是无限上界 <code>&gt;=0.2.0</code>；devDependency 仍是 <code>@deepseek-ai/dsh-tools@^0.2.2-rc.1</code>；CI 只跑 Node 20/22/24 × Ubuntu/Windows，不安装任何 DSH 宿主包。0.3.0-rc.4 上实际 492/494 通过，但仓库没有记录，也没有在 DSH 升级时自动发现回归的机制。</p></div>
+          <div><h4>问题的描述</h4><p><code>engines.dsh</code> 是无限上界 <code>&gt;=0.2.0</code>；devDependency 仍是 <code>@deepseek-ai/dsh-tools@^0.2.2-rc.1</code>；复查时 CI 只跑 Node 20/22/24 × Ubuntu/Windows，不安装任何 DSH 宿主包；0.3.0-rc.4 上实际 492/494 通过，但仓库当时没有记录，也没有在 DSH 升级时自动发现回归的机制。</p></div>
           <div><h4>影响的范围</h4><p>下一次 DSH 破坏性升级可能让声明仍「兼容」但运行失败；README 的「已验证」停在 0.2.x，与正在跑的 0.3.0-rc.4 脱节；无法据此决定是否继续支持 0.2。</p></div>
           <div><h4>相关代码</h4><p class="refs"><code>package.json:35-37</code>（engines.dsh）<br><code>package.json:73</code>（devDependencies）<br><code>.github/workflows/ci.yml:28-50</code><br><code>docs/implementation-notes.md</code> §15.10（只声明 Windows 11 + Node 24 实测）</p></div>
-          <div><h4>修复方案</h4><p>先定支持范围：若要断掉 0.2，改为例如 <code>&gt;=0.3.0-rc.4 &lt;0.4.0</code>；若保留 0.2，写成 <code>&gt;=0.2.0 &lt;0.4.0</code>（具体范围需你确认，不主动改版本号）。把测试依赖和 CI 的一格对着 0.3.0-rc.4/正式版跑；README 与实现笔记补一行 0.3 验证结论。</p></div>
+          <div><h4>修复方案与结果</h4><p>已确认继续兼容 0.2：<code>engines.dsh</code> 与 <code>package-lock.json</code> 改为 <code>&gt;=0.2.0 &lt;0.4.0</code>；devDependency 保持 <code>@deepseek-ai/dsh-tools@^0.2.2-rc.1</code>；按决定未改 CI、未加 0.3 job。已在本地用 0.3.0-rc.4 宿主包复跑 505 / 505（见 §18.2），README 与实现笔记已补记录。</p></div>
         </div>
       </article>
 
       <article class="card">
         <div class="finding-head">
           <span class="pill p1">P1 · E</span>
-          <h3>插件页本地化元数据缺失：中文界面显示英文包描述</h3>
-          <span class="pill verify">源码核对</span>
+          <h3>插件页本地化元数据缺失（已补）</h3>
+          <span class="pill verify">已处理</span>
         </div>
         <div class="four">
           <div><h4>问题的描述</h4><p><code>locale/en.json</code>、<code>locale/zh.json</code> 没有 <code>meta.title</code> / <code>meta.description</code>，<code>package.json</code> 也没有 <code>meta</code>。0.3 的插件页 / 设置页从导出的 locale JSON 读标题与说明；缺失时回退到包名与英文 <code>description</code>。也没有可选的 <code>meta.detail</code> 预览文档。</p></div>
           <div><h4>影响的范围</h4><p>纯展示层，不影响功能。但 0.3 插件详情页是用户第一次认识插件的地方：中文名称/说明缺失会降低可读性与完成度，也浪费了新的详情页能力。</p></div>
           <div><h4>相关代码</h4><p class="refs"><code>locale/en.json:1-2</code>（第一项是 <code>section.project</code>，无 <code>meta</code>）<br><code>locale/zh.json</code> 同样无 <code>meta</code><br><code>package.json:12-18</code>（只有 <code>description</code> / homepage）<br>安装版 <code>dsh-doc</code> 参考 <code>host-plugin.md</code>「Display metadata, detail document, and icon」</p></div>
-          <div><h4>修复方案</h4><p>在 en/zh locale JSON 顶部各加 <code>meta.title</code> 与 <code>meta.description</code>：描述写清读写范围、系统提示注入/工具、面板入口、只读开关；<code>files</code> 已包含 <code>locale/*.json</code>，无需改打包清单。图标已就绪。预览图（<code>meta.detail</code> + 640×300 SVG）是可选视觉素材，按你的习惯先问你要不要做、是否有素材。</p></div>
+          <div><h4>修复方案与结果</h4><p>已在 <code>locale/en.json</code> 与 <code>locale/zh.json</code> 顶部各加 <code>meta.title</code> 与 <code>meta.description</code>；<code>files</code> 已包含 <code>locale/*.json</code>，无需改打包清单。按决定未做 <code>meta.detail</code> 预览图（图标已就绪）。</p></div>
         </div>
       </article>
     </section>
@@ -397,13 +398,13 @@
         <div class="finding-head">
           <span class="pill p2">P2 · F</span>
           <h3>把工具接进 0.3 原生卡片、并发调度与展示元数据</h3>
-          <span class="pill verify">接口已核对</span>
+          <span class="pill verify">已实现 · 自动测试通过</span>
         </div>
         <div class="four">
           <div><h4>现状</h4><p>5 个工具都只声明 <code>output.schema</code> 与 JSON 文本 render；没有 <code>presentCall</code> / <code>presentResult</code> / <code>presentationMeta</code> / <code>isConcurrencySafe</code>。聊天区只能显示通用卡片。</p></div>
           <div><h4>价值</h4><p><code>memory_search</code> 可以渲染成按文件分组的命中卡片；<code>memory_read</code> 成带行号的读取窗口；<code>memory_append</code> / <code>memory_edit</code> 成 diff。只读工具声明并发安全后可与其它只读调用并行，不再互相挡道。模型可见内容与 token 不变，只影响宿主展示/调度。</p></div>
           <div><h4>相关接口与代码</h4><p class="refs"><code>src/tools/read.js:106-110</code>、<code>src/tools/search.js:16-25</code>、<code>src/tools/status.js:23-30</code>、<code>src/tools/write.js:14-25, 53-64</code><br>DSH 0.3 <code>ToolDefinition</code>：<code>isConcurrencySafe</code>、<code>presentCall</code>、<code>presentResult</code>，以及 output 的 <code>presentationMeta</code>（<code>dsh-tools/src/schema.ts:483-549</code>，<code>docs/subsystems/tools.md</code>）</p></div>
-          <div><h4>建议方案</h4><p>先给 <code>memory_status</code> / <code>memory_read</code> / <code>memory_search</code> 加 <code>isConcurrencySafe: () =&gt; true</code>；写工具保持独占（锁 + revision 不变）。在 output 里加 <code>presentationMeta</code>（结构化 hits、offset、行数），<code>presentResult</code> 返回 <code>card:'search' | 'read' | 'diff'</code>；<code>presentCall</code> 用 <code>locations</code> 标出目标文件。补测试，并在 Web 明暗主题下实际看一遍。此项纯增量，风险低。</p></div>
+          <div><h4>建议方案与结果</h4><p>已实现：五个工具都有 <code>presentCall</code> / <code>presentResult</code> / <code>output.presentationMeta</code>；<code>memory_status</code> 摘要、<code>memory_read</code> 行号窗口、<code>memory_search</code> 按文件分组的命中、<code>memory_append</code> / <code>memory_edit</code> 的应用 diff；只读三工具声明 <code>isConcurrencySafe: () =&gt; true</code>，写工具保持独占。diff 由 store 结果上的一个 3 行上下文 hunk 提供（<code>src/write/diff.js</code>）；<code>diff</code>、<code>lineStart</code>、<code>totalLines</code> 在模型 render 中剔除。自动测试覆盖 presenter/meta/并发（<code>tests/tools.test.mjs</code>）；按决定未链接 profile，桌面明暗主题渲染未实测。</p></div>
         </div>
       </article>
 
@@ -411,13 +412,13 @@
         <div class="finding-head">
           <span class="pill p2">P2 · G</span>
           <h3><code>/memory</code> 斜杠命令：不经过模型的本地查询入口</h3>
-          <span class="pill verify">接口已核对</span>
+          <span class="pill verify">已实现 · 自动测试通过</span>
         </div>
         <div class="four">
           <div><h4>现状</h4><p>目前只能点面板，或让模型发一次 tool call 才能看状态 / 搜索。DSH 0.3 的 commands 注册表允许插件注册面向人的命令，命令适配器直接执行，不产生模型消息。</p></div>
           <div><h4>价值</h4><p>直接输入 <code>/memory status</code>、<code>/memory search 关键词</code>、<code>/memory read project-memory 常驻记忆</code>，结果只展示给人看，不进模型上下文。查「为什么没注入」「写没写进去」很顺手，也更容易在命令面板里被发现。</p></div>
           <div><h4>相关接口与代码</h4><p class="refs">安装版 <code>docs/subsystems/commands.md</code>：<code>CommandDefinition</code>（name / description / input / handler）与 <code>CommandResult {kind:'success'|'error', text}</code><br><code>src/tools/status.js</code> 的 <code>describeBrief</code>、<code>src/tools/search.js</code> 可抽共享函数<br><code>src/index.js</code> <code>apply()</code> 内 <code>ctx.inject(['commands'], …)</code></p></div>
-          <div><h4>建议方案</h4><p>P2 体验项。注册 <code>name:'memory'</code> 的命令，<code>input.hint</code> 写 <code>status | search &lt;literal&gt; | read &lt;target&gt; [section]</code>；handler 用同一 store / probe，返回文本结果。先只做只读子命令，写入仍走面板或模型工具；命令描述做 i18n；文档与面板加一句提示。</p></div>
+          <div><h4>建议方案与结果</h4><p>已实现：<code>src/commands.js</code> 注册 <code>name:'memory'</code> 的人类命令；只读子命令 <code>status</code>、<code>search &lt;字面串&gt;</code>（范围 all，保留空格）、<code>read &lt;目标&gt; [小节]</code>，不产生模型消息；与工具共享抽取出的 <code>runStatus</code> / <code>runSearch</code> / <code>runRead</code>；description / hint / usage 中英文已补。自动测试见 <code>tests/commands.test.mjs</code>（含不写文件断言）；按决定只跑自动化测试，未做桌面实机验证。</p></div>
         </div>
       </article>
 
@@ -447,9 +448,9 @@
         <table class="facts">
           <thead><tr><th>0.3 能力</th><th>决定</th><th>理由</th></tr></thead>
           <tbody>
-            <tr><td>locale <code>meta</code> + 插件详情页</td><td><span class="pill p1">适合 · P1</span></td><td>成本低、直接改善插件页；预览图按你的素材习惯另行确认。</td></tr>
-            <tr><td>工具卡片 / <code>presentationMeta</code> / 并发安全</td><td><span class="pill p2">适合 · P2</span></td><td>纯增量，提升聊天区可读性与调度效率，不改模型协议。</td></tr>
-            <tr><td>Human commands（<code>/memory</code>）</td><td><span class="pill p2">适合 · P2</span></td><td>高频查询不经模型、不进上下文；复用现有 status/search 逻辑即可。</td></tr>
+            <tr><td>locale <code>meta</code> + 插件详情页</td><td><span class="pill verify">已做 · P1</span></td><td>en/zh 已补 <code>meta.title</code> / <code>meta.description</code>；<code>meta.detail</code> 预览图未做（按决定）。</td></tr>
+            <tr><td>工具卡片 / <code>presentationMeta</code> / 并发安全</td><td><span class="pill verify">已实现 · P2</span></td><td>五个工具全部有 presenter；只读三工具并发安全；模型 render 已剔除展示字段；自动测试通过。</td></tr>
+            <tr><td>Human commands（<code>/memory</code>）</td><td><span class="pill verify">已实现 · P2</span></td><td>只读 <code>status</code> / <code>search</code> / <code>read</code>，不经模型、不进上下文；复用现有查询逻辑；自动测试通过。</td></tr>
             <tr><td>exec-host 工具归属</td><td><span class="pill p1">观察 · 先定边界</span></td><td>今天未启用；做错方向比不做更糟，必须先决定远程会话读不读本机记忆。</td></tr>
             <tr><td><code>settings.configure({auto:false})</code></td><td><span class="pill p2">低优先</span></td><td>防未来 schema 自动表单与自定义卡重复；当前无实际影响。</td></tr>
             <tr><td><code>systemPrompt.context({required:true})</code> / <code>suppressRuntimeContext</code></td><td><span class="pill skip">不替换</span></td><td>现有用的是 <code>section()</code>，属于指令文本；0.2.7 已设置 <code>interpolate:false</code>，0.3 的累积更新 / 压缩重建语义对 section 正常。运行时 context 更适合沙箱、目录等操作事实。</td></tr>
@@ -463,60 +464,51 @@
     </section>
 
     <section id="roadmap">
-      <div class="sec-head"><span class="sec-num">06 / ROADMAP</span><h2>建议顺序（每步都可单独停下来确认）</h2></div>
+      <div class="sec-head"><span class="sec-num">06 / STATUS</span><h2>本轮实施状态与剩余事项</h2></div>
       <ol class="road">
         <li>
-          <h3>阶段 0 · 先让代码与测试回到真实状态</h3>
-          <p>不动插件功能，先把地基对齐。</p>
+          <h3>阶段 0–1 · 已按确认范围完成</h3>
+          <p>P0/P1 收尾；例外项由你明确决定不改或不升。</p>
           <ul>
-            <li><span class="strike">确认真源并同步 0.2.7 仓库到工作区（P0-A）</span> <span class="pill verify">21:56 已完成</span></li>
-            <li>给面板路由加 owner Peer 校验并替换掉 <code>requestRejection</code>（P0-B）；</li>
-            <li>修两条测试的环境 / 时间依赖，本地跑全量（P1-C）；</li>
-            <li>跑 CI，确认恢复绿色。</li>
+            <li><span class="pill verify">已完成</span> 仓库同步（P0-A）；面板路由只允许 owner、旧宿主走兼容栅栏（P0-B）；两条测试修复（P1-C）；</li>
+            <li><span class="pill verify">已完成</span> <code>engines.dsh</code> 收紧为 <code>&gt;=0.2.0 &lt;0.4.0</code>（P1-D，devDependency 不动）；locale 补 <code>meta.title</code> / <code>meta.description</code>（P1-E）；README 与实现笔记更新；</li>
+            <li><span class="pill skip">按决定未做</span> CI 工作流未改（没有新增 macOS / 0.3 任务）；版本号保持 0.2.7，未打 tag、未发版；</li>
+            <li><span class="pill verify">本地通过</span> 505 / 505 测试（0.2.2-rc.2 与 0.3.0-rc.4 两套宿主包）；未做 live profile 验证（未链接安装）。</li>
           </ul>
         </li>
         <li>
-          <h3>阶段 1 · 兼容性交代清楚</h3>
-          <p>让「支持 0.3」成为仓库里可复验的事实，而不是口头结论。</p>
+          <h3>阶段 2 · 两项新特性已实现，其余未做</h3>
+          <p>按逐项确认的范围落地，未扩大范围。</p>
           <ul>
-            <li>确定支持范围并改 <code>engines.dsh</code> / 测试依赖 / CI 矩阵（P1-D，版本号变更需单独确认）；</li>
-            <li>补中英文 <code>meta.title</code> / <code>meta.description</code>（P1-E）；</li>
-            <li>README、实现笔记补 0.3 实测记录，删除或更正 <code>requestRejection</code> 的旧描述。</li>
-          </ul>
-        </li>
-        <li>
-          <h3>阶段 2 · 新特性（按价值排序）</h3>
-          <p>都是增量，可逐项评审后再开。</p>
-          <ul>
-            <li>工具原生卡片 + <code>presentationMeta</code> + 只读工具并发声明（P2-F）；</li>
-            <li><code>/memory</code> 斜杠命令（P2-G）；</li>
-            <li>exec-host 边界与实现（P2-H，先决策）；</li>
-            <li>其余（维护提醒、<code>settings.configure</code>）按需要再排。</li>
+            <li><span class="pill verify">已完成</span> 五个工具的原生卡片 + <code>presentationMeta</code> + 只读工具 <code>isConcurrencySafe</code>（P2-F）；</li>
+            <li><span class="pill verify">已完成</span> 只读 <code>/memory status | search &lt;字面串&gt; | read &lt;目标&gt; [小节]</code> 命令（P2-G）；</li>
+            <li><span class="pill skip">未做</span> exec-host 边界（P2-H）、记忆维护提醒、<code>settings.configure</code>、<code>meta.detail</code> 预览图。</li>
           </ul>
         </li>
       </ol>
-      <p class="callout-small">仓库同步已完成，阶段 0 剩 P0-B 与 P1-C，二者互相独立，可并行。下一步需要你确认：是否开始修 P0-B 与两条测试、是否把版本兼容范围收紧到 0.3、预览图是否要做。</p>
+      <p class="callout-small">剩余事项都是待你决定或另行排期的：是否发版（现在仍 0.2.7）、是否在 CI 加 macOS / 0.3 宿主包任务、是否允许链接 profile 实机验收卡片与 <code>/memory</code>、exec-host 是否要支持远程会话。</p>
     </section>
 
     <section id="repro">
       <div class="sec-head"><span class="sec-num">07 / REPRODUCE</span><h2>复现与证据</h2></div>
 
       <details class="evidence">
-        <summary>怎么得到 492 / 494 这个结果</summary>
+        <summary>怎么得到 505 / 505 这个结果</summary>
         <div class="body">
-<p>2026-12-19 21:58 复查：从当前仓库的 <code>HEAD</code> 导出临时副本安装依赖，用当前运行的 Electron Node（v24.22.3）执行测试；为了模拟宿主版本，把安装包里的 <code>@deepseek-ai/*</code> 包复制到临时 <code>node_modules</code>，没有改应用本体或工作区。</p>
-<pre>git archive HEAD | tar -x -C /tmp/wbm-recheck-03
+<p>2026-12-19 修复后：从当前工作区导出临时副本安装依赖，用当前运行的 Electron Node（v24.22.3）执行测试；为了模拟宿主版本，把安装包里的 <code>@deepseek-ai/*</code> 包复制到临时 <code>node_modules</code>，没有改应用本体或 profile。</p>
+<pre># 导出当前工作区（含未提交修复）到临时副本
+tar --exclude=.git --exclude=node_modules -cf - . | tar -xf - -C /tmp/wbm-recheck-03
 cd /tmp/wbm-recheck-03
 npm ci --ignore-scripts
 # 将临时副本的 node_modules/@deepseek-ai 换成从
 # /Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai
 # 读出的 0.3.0-rc.4 包（手工递归 readFileSync/writeFileSync，避免 asar 对 cpSync 的限制）
 ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test
-# ℹ tests 494 / pass 492 / fail 2
+# ℹ tests 505 / pass 505 / fail 0
 
-# 对照：未替换的临时副本（原锁 dsh-tools@0.2.2-rc.2）同样 492/494、同一对失败
+# 对照：未替换的临时副本（原锁 dsh-tools@0.2.2-rc.2）同样 505/505
 </pre>
-<p>两条失败：<code>tests/tools.test.mjs:371</code>（prune 候选多了 2026-11-08）与 <code>tests/guard.test.mjs:223</code>（macOS 大小写不敏感）。</p>
+<p>修复前为 494 条 / 492 通过 / 2 失败（日期炸弹与 macOS 大小写假设）；修复后新增 presenter 与命令测试，505 / 505 通过；两套宿主包结果相同。</p>
         </div>
       </details>
 
@@ -524,16 +516,16 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test
         <summary>关键文件与行号索引</summary>
         <div class="body">
 <ul class="refs">
-<li>审查对象：GitHub <code>Jasery/dsh-workbuddy-memory</code> · main <code>143f80c</code>（v0.2.7 源码 + 审查报告）；工作区 HEAD 与 <code>origin/main</code> 一致</li>
-<li>当前运行：<code>Runtime.getVersion</code> = 0.3.0-rc.4；profile <code>~/.dsh/profiles/desktop</code>；安装 <code>dsh-workbuddy-memory@0.2.7</code></li>
-<li>插件路由：<code>src/host/routes.js:62-76</code>（<code>trustRejection</code>），<code>:645-648</code>（register/handler），<code>:657-673</code>（<code>/action</code>）</li>
+<li>审查对象：GitHub <code>Jasery/dsh-workbuddy-memory</code> main <code>143f80c</code>（v0.2.7 源码 + 上一版本报告）+ 本轮工作区修复；版本号仍 0.2.7</li>
+<li>当前运行：<code>Runtime.getVersion</code> = 0.3.0-rc.4；profile <code>~/.dsh/profiles/desktop</code>；安装 <code>dsh-workbuddy-memory@0.2.7</code>（npm 版，不含本轮实现）</li>
+<li>插件路由：<code>src/host/routes.js</code>（<code>auth:'required'</code> + <code>peer.principal.kind === 'owner'</code> 校验）；测试 <code>tests/routes.test.mjs</code></li>
 <li>错误 auth 语义：DSH <code>docs/upgrade-guide/v0.2.2-rc.2/connection-page-peer/guide.zh.md</code>；<code>dsh-host-webserver/src/index.ts:122-124, 784-791</code>；owner 检查参考 <code>dsh-host-open-in-app/src/index.ts:173-185</code></li>
-<li>测试：<code>tests/tools.test.mjs:31, 371-381</code>；<code>tests/guard.test.mjs:223-235</code>；<code>.github/workflows/ci.yml:28-36</code></li>
-<li>依赖与声明：<code>package.json:35-37, 73</code>；<code>docs/implementation-notes.md</code> §15.10</li>
-<li>展示：<code>locale/en.json</code>、<code>locale/zh.json</code> 文件开头；<code>package.json:12-18</code></li>
-<li>工具：<code>src/tools/read.js:106-110</code>、<code>search.js:16-25</code>、<code>status.js:23-30</code>、<code>write.js:14-25, 53-64</code></li>
+<li>测试：<code>tests/tools.test.mjs</code>（presenter / diff / prune）、<code>tests/guard.test.mjs</code>、<code>tests/commands.test.mjs</code>、<code>tests/index.test.mjs</code>；<code>.github/workflows/ci.yml</code> 未改</li>
+<li>依赖与声明：<code>package.json</code> / <code>package-lock.json</code> 的 <code>engines.dsh</code> = <code>&gt;=0.2.0 &lt;0.4.0</code>；devDependency 不动；实现笔记 §17–§18</li>
+<li>展示：<code>locale/en.json</code> / <code>locale/zh.json</code> 的 <code>meta</code>；五个工具的 <code>presentCall</code> / <code>presentResult</code> / <code>presentationMeta</code>；<code>src/write/diff.js</code></li>
+<li>工具：<code>src/tools/read.js</code>、<code>search.js</code>、<code>status.js</code>、<code>write.js</code>（共享 <code>runRead</code> / <code>runSearch</code> / <code>runStatus</code>）</li>
 <li>DSH 工具新能力：<code>dsh-tools/src/schema.ts:483-549</code>；<code>docs/subsystems/tools.md</code> 的 ToolDefinition 与 presentation vocabulary</li>
-<li>命令：<code>docs/subsystems/commands.md</code>（CommandDefinition / CommandInvocation / CommandResult）</li>
+<li>命令：<code>src/commands.js</code>（<code>/memory</code>，经 <code>ctx.inject(['commands'])</code> 注册）；<code>docs/subsystems/commands.md</code></li>
 <li>设置：<code>dsh-settings/README.md</code>（volatile、autoGenerate、configure({auto:false})）</li>
 </ul>
         </div>
@@ -543,10 +535,10 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test
         <summary>本次没做 / 没验证的事</summary>
         <div class="body">
 <ul>
-<li>没有修改任何项目代码、profile 配置或插件安装；21:58 复查只更新了文档（本报告、README 与实现笔记）。</li>
-<li>没有做完整的 DSH 0.3 宿主启动 + 桌面点击回归；运行态结论来自 Cordis Inspect 的 live Tool/Clients 列表与一次 curl，客户端入口 active 不等于每个交互都点过。</li>
-<li>没有改版本号；<code>engines.dsh</code> 的收紧范围是建议，等你确认。</li>
-<li>没有制作预览 / 切图；<code>meta.detail</code> 需要的话再按你的素材规则确认。</li>
+<li>按确认范围改了仓库代码与文档；没有改 profile 配置或插件安装，没有把本地仓库链接到 desktop profile。</li>
+<li>没有做完整的 DSH 0.3 宿主启动 + 桌面点击回归；卡片与 <code>/memory</code> 的桌面 UI 渲染未实测，只有 presenter / handler 的自动测试覆盖。</li>
+<li>没有改版本号（仍为 0.2.7），没有打 tag 或发版；没有改 CI 工作流。</li>
+<li>没有制作预览 / 切图（<code>meta.detail</code> 未做）；没有做 exec-host、维护提醒与 <code>settings.configure</code>。</li>
 </ul>
         </div>
       </details>
@@ -555,8 +547,8 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test
 
   <footer>
     <div class="wrap">
-      <span>DSH 0.3.0-rc.4 × dsh-workbuddy-memory 0.2.7 · 只读审查报告 · 复查版</span>
-      <span>生成于 2026-12-19 · 复查 21:58 · 自包含单文件 · 无外部资源</span>
+      <span>DSH 0.3.0-rc.4 × dsh-workbuddy-memory 0.2.7 · 修复后更新 · 505 / 505 自动测试通过</span>
+      <span>生成于 2026-12-19 · 自包含单文件 · 无外部资源</span>
     </div>
   </footer>
 </div>

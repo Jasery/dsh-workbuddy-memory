@@ -328,7 +328,7 @@ operation lock（op-<hash>.lock，只有带 operationId 时）
 - 注册集合固定为 `memory_status` / `memory_read` / `memory_search` / `memory_append` / `memory_edit`。`search.enabled: false` 时 `memory_search` 整个不注册；已撤的四个工具（`memory_prune`、`memory_replace_section`、`memory_list_revisions`、`memory_restore`）没有任何别名空壳。
 - 所有工具结果过一层 `lossless()`：`undefined` → `null`，非有限数 → `null`，`-0` → `null`。宿主对 tool result 做 lossless 快照，任一非法值会判整份非法，而写入此时已经落盘——所以兜底放在注册处而不是各工具里。
 - **主题标题的命名引导放在「写的那一刻」，不占注入预算。** 目录里每行只有 `project/<标题>`，标题写成一个名词（「Git」）就等于这一节在模型眼里不存在：它知道有这个主题，但判断不出什么时候该读。引导落在三处：`memory_append` 的 `section` 描述（随工具 schema 每轮可见，不计入 `coreBudget`）、面板新建小节表单的占位符与说明行（`editor.sectionPlaceholder` / `editor.sectionTitleHint`；日更文件不显示说明行——那里的标题是日志分组，不是目录项）、以及 `layer.copyPrompt`（模型出划分草案时照它命名）。**没有往 `compactRules` 加第 6 条**：英文规则块 657 / 700 只剩 43 码元，而 `fitText` 从尾部整行丢弃，加一行会被静默丢掉（`tests/render.test.mjs` 的英文 headroom 用例会先红）。真要进常驻规则，只有两条路——改写现有英文规则腾出空间，或把 `LAYERED_SHARES.rules` 从 17.5% 抬到 19%（目录 12.5%→11%），都不是纯文案改动，留给下一次预算调整。
-- 面板承接（`POST /workbuddy-memory/action` + `GET /state|/content|/revisions|/revision`）：`add`/`edit`/`remove`/`replace-section`/`replace-document`/`remove-section`/`restore`/`prune`。请求原本走宿主信任栅栏 `connection.requestRejection`；该 API 自 DSH 0.2.2-rc.2 起已移除，0.3 下只剩宿主默认 `auth: 'required'` 与本地 origin 检查，且没有 owner Peer 校验（待修，见 §17.2）。`/action` 还要求 `application/json`。
+- 面板承接（`POST /workbuddy-memory/action` + `GET /state|/content|/revisions|/revision`）：`add`/`edit`/`remove`/`replace-section`/`replace-document`/`remove-section`/`restore`/`prune`。路由注册带 `auth: 'required'`；DSH 0.2.3-alpha.1+ 的 handler 校验 `peer?.principal?.kind === 'owner'`，不满足返回 403 `owner_required`；更早的 0.2.x 没有 `peer` 参数，只有旧 `connection.requestRejection` 存在时走兼容栅栏，否则 fail closed。本地 origin 检查作为第二道防线；`/action` 还要求 `application/json`（历史问题与修复见 §17、§18）。
 - 面板与工具共用同一个 `store` 实例，所以两条路径在同一把锁上排队；`ui.allowWriteActions` 是面板写操作的总开关，整份文件写（`replace-document` 与草案）只受 `readOnly` 与 `write.enabled` 约束，没有额外的功能开关。
 - 冲突出口只有三条（重载 / 保留草稿 / 查看磁盘差异），没有「覆盖」。恢复（`restore`）必须带当前 revision，且会先把当前文件备份一次，所以恢复本身也可撤销。
 
@@ -411,6 +411,8 @@ git tag -a v<version> -m "<标题>" && git push origin v<version>   # 触发 pub
 
 ## 17. DSH 0.3.0-rc.4 适配复查（2026-12-19）
 
+> 本节记录 21:58 复查当时的状态；随后的修复与实现见 §18。§17.2 列出的 P0/P1 项已在 §18 处理。
+
 工作区已从 0.1.0 旧原型同步为 GitHub 真仓库（main `143f80c`，与 `origin/main` 一致；源码与 `v0.2.7` / `b377781` 相同，仅多出 `docs/2026-12-19-dsh-0.3-适配审查与优化建议.html`）。桌面 profile 安装 `dsh-workbuddy-memory@0.2.7`，运行宿主 `0.3.0-rc.4`。
 
 ### 17.1 复查方式与结果
@@ -422,11 +424,39 @@ git tag -a v<version> -m "<标题>" && git push origin v<version>   # 触发 pub
   - `tests/tools.test.mjs:371` 的 prune 测试用真实时间 + `beforeDays: 30`，fixture 的 `2026-11-08.md` 在 2026-12-09 之后也超过 30 天（`tests/tools.test.mjs:31`），断言只期望 `2026-01-02`。CI 的 Ubuntu/Windows 矩阵和 `publish.yml` 的 `npm test` 都会撞。
   - `tests/guard.test.mjs:223` 假设只有 Windows 大小写不敏感；macOS 默认 APFS 也不敏感，守卫正确拒绝但测试断言 `undefined`。CI 没有 macOS job。
 
-### 17.2 0.3 下仍未修的适配点
+### 17.2 复查时仍未修的适配点（已在 §18 处理）
 
-- **路由鉴权（P0）**：`src/host/routes.js:62-76` 的 `trustRejection()` 仍调用 `connection.requestRejection`，该 API 自 0.2.2-rc.2 起已移除；`server.register`（`:645-648`）没有显式 `auth`，handler 不接收 `peer`，因此没有 owner 校验。未认证请求由宿主默认挡住（401），但任何已认证的非 owner Peer 仍可访问 `/state`、`/content`、`/revisions`，并可能 POST `/action` 写入。权威修复是 `auth: 'required'` + `peer?.principal?.kind === 'owner'` 检查（参考 DSH `dsh-host-open-in-app`）。
+- **路由鉴权（P0）**：`src/host/routes.js:62-76` 的 `trustRejection()` 仍调用 `connection.requestRejection`，该 API 自 0.2.3-alpha.1 起已移除（此前版本通过它做 HTTP 准入）；`server.register`（`:645-648`）没有显式 `auth`，handler 不接收 `peer`，因此没有 owner 校验。未认证请求由宿主默认挡住（401），但任何已认证的非 owner Peer 仍可访问 `/state`、`/content`、`/revisions`，并可能 POST `/action` 写入。权威修复是 `auth: 'required'` + `peer?.principal?.kind === 'owner'` 检查（参考 DSH `dsh-host-open-in-app`）。
 - **兼容声明（P1）**：`package.json` 的 `engines.dsh` 仍为无上界 `>=0.2.0`，devDependency 仍为 `@deepseek-ai/dsh-tools@^0.2.2-rc.1`；CI 没有用 0.3 宿主包测试的 job，也还没有 macOS。决定支持范围后收紧 `engines.dsh`、补 0.3 测试与文档记录。
 - **展示元数据（P1）**：`locale/en.json`、`locale/zh.json` 仍无 `meta.title` / `meta.description`；0.3 插件页会回退到包名 + 英文 `description`。
 - **0.3 新特性候选（P2，未实现）**：工具原生展示卡片 + `presentationMeta` + 只读工具 `isConcurrencySafe`；`/memory` 斜杠命令（`ctx.commands`）；exec-host 先定边界（`host: 'independent'` 不能单独加，远程 cwd 会指错本机路径）；`settings.configure({ auto: false })` 低优先。
 
 完整审查（含四板块与证据）见 `docs/2026-12-19-dsh-0.3-适配审查与优化建议.html`。
+
+## 18. 修复与 DSH 0.3 新特性实现（2026-12-19）
+
+按用户逐项确认的范围实施：只改仓库代码/文档，不链接 desktop profile、不升版本号（仍为 0.2.7）、不改 CI 工作流、不做 `meta.detail` 预览图、不做 exec-host / schedule / `settings.configure`。
+
+### 18.1 P0：面板路由仅 owner 可访问
+
+- `src/host/routes.js`：删除失效的 `trustRejection`（及其对已移除 `connection.requestRejection` 的依赖）；`server.register` 显式写 `auth: 'required'`；handler 签名改为 `(req, res, peer)`，入口校验 `peer?.principal?.kind === 'owner'`，否则 403 `{ ok:false, code:'owner_required' }`。
+- 兼容下限来说明：`auth` 与 `peer` 参数从 DSH **0.2.3-alpha.1** 才有；`engines.dsh` 仍按用户确认保留 `>=0.2.0 <0.4.0`。`routeRejection()` 对 0.2.3-alpha.1+ 只认 owner；若 `peer` 缺失（0.2.2 及更早的旧宿主只传 `(req, res)`）且旧 `connection.requestRejection` 存在，则调用旧栅栏（旧的 401/403 透传，`undefined` 放行），否则返回 403 `owner_required`（现代宿主缺 peer 也会 fail closed）。有 `peer` 时绝不咨询旧栅栏。测试见 `tests/routes.test.mjs` 的 legacy fallback / peer-less 两例。
+- `src/client.js`：`owner_required` 补充中英文错误文案；`tests/routes.test.mjs` 覆盖所有读路由、写路由对非 owner/无 peer 的 403，以及 owner 通过；e2e/归档路由测试显式传入 owner peer。
+
+### 18.2 P1：测试、兼容声明与展示元数据
+
+- `tests/tools.test.mjs`：prune 测试改用相对今天的 `dayStamp(-45)` / `dayStamp(-1)` fixture，并移除 fixture 的固定日期旧笔记，避免候选集合随真实日期漂移；`tests/guard.test.mjs` 的大小写异形路径测试改为按 `existsSync(join(cwd, '.WORKBUDDY'))` 判断文件系统实际大小写规则。
+- `package.json` 与 `package-lock.json`：`engines.dsh` 改为 `>=0.2.0 <0.4.0`；devDependency 保持 `@deepseek-ai/dsh-tools@^0.2.2-rc.1`；CI 工作流未改。
+- `locale/en.json`、`locale/zh.json`：新增本地化 `meta.title` / `meta.description`；没有 `meta.detail`。
+- 结果：本地全量测试 505 / 505 通过（macOS，Node 24.22.3，Electron as Node）；分别使用原锁的 `dsh-tools@0.2.2-rc.2` 与从 DSH 0.3.0-rc.4 安装包复制的 `@deepseek-ai/*` 包，结果相同。未做 CI 运行与 live profile 验证。
+
+### 18.3 P2：工具卡片、并发声明与 `/memory`
+
+- 工具共享逻辑抽成 `runStatus` / `runSearch` / `runRead`，模型工具和人类命令复用，不复制两套查询。
+- 五个工具都声明 `presentCall` / `presentResult` / `output.presentationMeta`：
+  - `memory_status`：generic 卡片，内容为状态摘要；`memory_read`：`read` 卡片（行号窗口，`lineStart`/`totalLines` 只存在于展示路径，模型 render 会剔除）；`memory_search`：`search` 卡片（按文件分组的命中；单行文本 meta 截断到 400 字符）；
+  - `memory_append` / `memory_edit`（replace/remove）：`diff` 卡片。store 写入结果附带一个带 3 行上下文的 `diff`（`src/write/diff.js` 的 `hunkDiff`）；只对 `append`/`edit`/`remove` 动作生成，tool render 从模型可见 JSON 中剔除 `diff`；
+  - 只读工具 `memory_status` / `memory_read` / `memory_search` 声明 `isConcurrencySafe: () => true`；写工具保持独占。
+- 新增 `src/commands.js`：通过 `ctx.inject(['commands'], …)` + `ctx.effect` 注册 `/memory` 命令，参数 `status`、`search <字面串>`（scope all，空格保留）、`read <目标> [小节]`；只读，返回直接 UI 文本，不产生模型消息。`command.memory.description` / `hint` / `usage` 中英文都有。
+- 测试：`tests/tools.test.mjs` 增加 presenter/meta/并发断言（含模型 render 不带隐藏字段）；`tests/commands.test.mjs` 覆盖 status、literal search（含空格、用户级记忆）、带空格小节名 read、错误用法与不写文件；`tests/index.test.mjs` 更新注入/注册断言，并覆盖没有 `commands` 服务的宿主。
+- 未做：CI job、版本号、live UI 验证（按用户选择只跑自动化测试）。profile 仍加载 npm 安装的 0.2.7，不包含本轮实现。

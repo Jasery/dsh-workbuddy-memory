@@ -1,4 +1,11 @@
 {
+  "meta": {
+    "title": "WorkBuddy memory bridge",
+    "description": "Share WorkBuddy's Markdown memory with DSH: layered prompt context, search/read/write tools, and a memory panel with revision-guarded writes."
+  },
+  "command.memory.description": "Query WorkBuddy memory without calling the model (read-only)",
+  "command.memory.hint": "status | search <literal> (all memory) | read <target> [section]",
+  "command.memory.usage": "Usage: /memory status | /memory search <literal> | /memory read <target> [section]",
   "section.project": "Project memory",
   "section.rules": "Memory writing rules",
   "section.user": "User memory",

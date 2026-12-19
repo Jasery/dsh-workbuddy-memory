@@ -118,138 +118,193 @@ export function readTool({ cfg, t, ctx }) {
     },
     output: {
       schema: { type: 'object', additionalProperties: true },
-      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+      render: (_args, value) => {
+        const visible = value && typeof value === 'object' && !Array.isArray(value)
+          ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'lineStart' && key !== 'totalLines'))
+          : value
+        return [{ type: 'text', text: JSON.stringify(visible, null, 2) }]
+      },
+      presentationMeta: (_args, value) => {
+        if (!value || value.ok !== true || typeof value.content !== 'string' || !Number.isInteger(value.lineStart)) return null
+        const lines = value.content.split('\n')
+        // pageText appends a human-readable continuation note after a truncated
+        // page. It is not a line of the file, so it must not become a card line.
+        if (value.truncated === true && lines.length > 0 && lines[lines.length - 1].startsWith('…(')) lines.pop()
+        return {
+          read: {
+            path: typeof value.path === 'string' ? value.path : '',
+            offset: value.lineStart,
+            totalLines: Number.isInteger(value.totalLines) ? value.totalLines : value.lineStart + lines.length - 1,
+            lines: lines.map((text, index) => ({ number: value.lineStart + index, text })),
+          },
+        }
+      },
     },
-    async execute(args, exec) {
-      const probe = probeEnvironment({ cfg, cwd: resolveCwd({ agent: exec?.agent }, ctx) ?? null, detail: true })
-      const resolved = resolveReadTarget(String(args.target ?? ''), probe, args.date)
-      if (!resolved.path) {
-        return {
-          ok: false,
-          code: resolved.error ?? 'unknown_target',
-          targets: READ_TARGETS,
-          ...(resolved.candidates ? { candidates: resolved.candidates } : {}),
-        }
-      }
-
-      if (!existsSync(resolved.path)) {
-        // Do not promise that memory_append creates the file: it only does when
-        // `write.ensureLayout` is on and the project has a memory directory.
-        return {
-          ok: false,
-          code: 'not_found',
-          path: resolved.path,
-          hint: 'the file does not exist yet; memory_append creates it when the memory directory exists or write.ensureLayout is on',
-        }
-      }
-
-      const stat = statSafe(resolved.path)
-      if (stat && stat.size >= MAX_READ_BYTES) return tooLargeResult(resolved.path, stat.size)
-
-      const file = readTextSafe(resolved.path, { maxBytes: MAX_READ_BYTES })
-      if (!file.ok) {
-        // A file that grew after the stat above must not be reported as a
-        // clean snapshot of what the caller is about to edit.
-        if (file.error === 'changed') {
-          return {
-            ok: false,
-            code: 'read_conflict',
-            path: resolved.path,
-            bytes: file.bytes,
-            revision: null,
-            writable: false,
-            hint: 'the file changed while it was being read; read it again before writing',
-          }
-        }
-        return { ok: false, code: 'unreadable', path: resolved.path, error: file.error }
-      }
-      // The stat above is only an early exit. The read is the authority: it
-      // knows whether it stopped at the cap. Hashing a prefix here would hand
-      // out a revision that deletes everything the read never saw.
-      if (file.truncated || file.bytes >= MAX_READ_BYTES) return tooLargeResult(resolved.path, file.bytes)
-
-      const revision = contentRevision(file.text)
-      const sections = parseSections(file.text).map((section) => ({
-        heading: section.heading,
-        level: section.level,
-        line: section.line + 1,
-        entries: file.text
-          .slice(section.start, section.end)
-          .split(/\r?\n/)
-          .filter((line) => /^[ \t]*[-*][ \t]+\S/.test(line)).length,
-      }))
-      // A file can hold bullets above its first `##` — a daily note often is
-      // nothing but that. `parseSections` starts at level 2, so those rows were
-      // missing from the list entirely: `sectionsOnly` reported an empty file and
-      // the caller had no way to learn the entries were there. `topSection` names
-      // that region `(top)`, which is also what `memory_read(section: "(top)")`
-      // and the panel's row editor address.
-      const top = topSection(file.text)
-      if (top) {
-        sections.unshift({
-          heading: top.heading,
-          level: top.level,
-          line: top.line + 1,
-          entries: file.text
-            .slice(top.start, top.end)
-            .split(/\r?\n/)
-            .filter((line) => /^[ \t]*[-*][ \t]+\S/.test(line)).length,
-          top: true,
-        })
-      }
-
-      if (args.sectionsOnly) {
-        return { ok: true, path: resolved.path, revision, bytes: file.bytes, sections }
-      }
-
-      if (args.section) {
-        // `resolveSection` understands `(top)` and a document's own H1 title, which
-        // `findSections` does not. Using the plain lookup here meant `(top)`
-        // appeared in the section list and then answered `no_section` — a name the
-        // tool itself had just offered.
-        const resolvedSection = resolveSection(file.text, String(args.section))
-        if (!resolvedSection.ok) {
-          if (resolvedSection.reason === 'ambiguous_section') {
-            return {
-              ok: false,
-              code: 'ambiguous_section',
-              path: resolved.path,
-              revision,
-              sections,
-              lines: (resolvedSection.lines ?? []).map((line) => line + 1),
-            }
-          }
-          return { ok: false, code: 'no_section', path: resolved.path, revision, sections }
-        }
-        const match = resolvedSection.section
-        const page = pageText(file.text.slice(match.start, match.end), args.offset, args.limit, t)
-        if (page.error) return { ok: false, code: page.error, path: resolved.path, revision, sections }
-        return {
-          ok: true,
-          path: resolved.path,
-          revision,
-          bytes: file.bytes,
-          section: match.heading,
-          offset: page.offset,
-          nextOffset: page.nextOffset,
-          truncated: page.truncated,
-          content: page.content,
-        }
-      }
-
-      const page = pageText(file.text, args.offset, args.limit, t)
-      if (page.error) return { ok: false, code: page.error, path: resolved.path, revision, sections }
+    presentCall: (args) => ({
+      card: 'generic',
+      title: `Read WorkBuddy memory (${args.target})`,
+      kind: 'read',
+      rawInput: { target: args.target, date: args.date ?? null, section: args.section ?? null },
+    }),
+    presentResult: (_args, result) => {
+      if (result.isError) return undefined
+      const read = result.meta?.read
+      if (!read || typeof read !== 'object' || typeof read.path !== 'string' || !Array.isArray(read.lines)) return undefined
+      const lines = read.lines
+        .filter((line) => line && Number.isInteger(line.number) && typeof line.text === 'string')
+        .map((line) => ({ number: line.number, text: line.text }))
+      if (!Number.isInteger(read.offset) || !Number.isInteger(read.totalLines)) return undefined
       return {
-        ok: true,
-        path: resolved.path,
-        revision,
-        bytes: file.bytes,
-        sections,
-        offset: page.offset,
-        nextOffset: page.nextOffset,
-        truncated: page.truncated,
-        content: page.content,
+        card: 'read',
+        title: `Read ${read.path}`,
+        path: read.path,
+        offset: read.offset,
+        lines,
+        totalLines: read.totalLines,
+        lang: 'markdown',
       }
+    },
+    isConcurrencySafe: () => true,
+    async execute(args, exec) {
+      return runRead({ cfg, t, ctx }, args, exec)
     },
   })
+}
+
+/** Read one memory target, shared by the model tool and the `/memory read` command. */
+export function runRead({ cfg, t, ctx }, args, exec) {
+  const probe = probeEnvironment({ cfg, cwd: resolveCwd({ agent: exec?.agent }, ctx) ?? null, detail: true })
+  const resolved = resolveReadTarget(String(args.target ?? ''), probe, args.date)
+  if (!resolved.path) {
+    return {
+      ok: false,
+      code: resolved.error ?? 'unknown_target',
+      targets: READ_TARGETS,
+      ...(resolved.candidates ? { candidates: resolved.candidates } : {}),
+    }
+  }
+
+  if (!existsSync(resolved.path)) {
+    // Do not promise that memory_append creates the file: it only does when
+    // `write.ensureLayout` is on and the project has a memory directory.
+    return {
+      ok: false,
+      code: 'not_found',
+      path: resolved.path,
+      hint: 'the file does not exist yet; memory_append creates it when the memory directory exists or write.ensureLayout is on',
+    }
+  }
+
+  const stat = statSafe(resolved.path)
+  if (stat && stat.size >= MAX_READ_BYTES) return tooLargeResult(resolved.path, stat.size)
+
+  const file = readTextSafe(resolved.path, { maxBytes: MAX_READ_BYTES })
+  if (!file.ok) {
+    // A file that grew after the stat above must not be reported as a
+    // clean snapshot of what the caller is about to edit.
+    if (file.error === 'changed') {
+      return {
+        ok: false,
+        code: 'read_conflict',
+        path: resolved.path,
+        bytes: file.bytes,
+        revision: null,
+        writable: false,
+        hint: 'the file changed while it was being read; read it again before writing',
+      }
+    }
+    return { ok: false, code: 'unreadable', path: resolved.path, error: file.error }
+  }
+  // The stat above is only an early exit. The read is the authority: it
+  // knows whether it stopped at the cap. Hashing a prefix here would hand
+  // out a revision that deletes everything the read never saw.
+  if (file.truncated || file.bytes >= MAX_READ_BYTES) return tooLargeResult(resolved.path, file.bytes)
+
+  const revision = contentRevision(file.text)
+  const sections = parseSections(file.text).map((section) => ({
+    heading: section.heading,
+    level: section.level,
+    line: section.line + 1,
+    entries: file.text
+      .slice(section.start, section.end)
+      .split(/\r?\n/)
+      .filter((line) => /^[ \t]*[-*][ \t]+\S/.test(line)).length,
+  }))
+  // A file can hold bullets above its first `##` — a daily note often is
+  // nothing but that. `parseSections` starts at level 2, so those rows were
+  // missing from the list entirely: `sectionsOnly` reported an empty file and
+  // the caller had no way to learn the entries were there. `topSection` names
+  // that region `(top)`, which is also what `memory_read(section: "(top)")`
+  // and the panel's row editor address.
+  const top = topSection(file.text)
+  if (top) {
+    sections.unshift({
+      heading: top.heading,
+      level: top.level,
+      line: top.line + 1,
+      entries: file.text
+        .slice(top.start, top.end)
+        .split(/\r?\n/)
+        .filter((line) => /^[ \t]*[-*][ \t]+\S/.test(line)).length,
+      top: true,
+    })
+  }
+
+  if (args.sectionsOnly) {
+    return { ok: true, path: resolved.path, revision, bytes: file.bytes, sections }
+  }
+
+  if (args.section) {
+    // `resolveSection` understands `(top)` and a document's own H1 title, which
+    // `findSections` does not. Using the plain lookup here meant `(top)`
+    // appeared in the section list and then answered `no_section` — a name the
+    // tool itself had just offered.
+    const resolvedSection = resolveSection(file.text, String(args.section))
+    if (!resolvedSection.ok) {
+      if (resolvedSection.reason === 'ambiguous_section') {
+        return {
+          ok: false,
+          code: 'ambiguous_section',
+          path: resolved.path,
+          revision,
+          sections,
+          lines: (resolvedSection.lines ?? []).map((line) => line + 1),
+        }
+      }
+      return { ok: false, code: 'no_section', path: resolved.path, revision, sections }
+    }
+    const match = resolvedSection.section
+    const page = pageText(file.text.slice(match.start, match.end), args.offset, args.limit, t)
+    if (page.error) return { ok: false, code: page.error, path: resolved.path, revision, sections }
+    const absoluteStart = match.start + page.offset
+    return {
+      ok: true,
+      path: resolved.path,
+      revision,
+      bytes: file.bytes,
+      section: match.heading,
+      offset: page.offset,
+      nextOffset: page.nextOffset,
+      truncated: page.truncated,
+      lineStart: file.text.slice(0, absoluteStart).split('\n').length,
+      totalLines: file.text.split('\n').length,
+      content: page.content,
+    }
+  }
+
+  const page = pageText(file.text, args.offset, args.limit, t)
+  if (page.error) return { ok: false, code: page.error, path: resolved.path, revision, sections }
+  return {
+    ok: true,
+    path: resolved.path,
+    revision,
+    bytes: file.bytes,
+    sections,
+    offset: page.offset,
+    nextOffset: page.nextOffset,
+    truncated: page.truncated,
+    lineStart: file.text.slice(0, page.offset).split('\n').length,
+    totalLines: file.text.split('\n').length,
+    content: page.content,
+  }
 }

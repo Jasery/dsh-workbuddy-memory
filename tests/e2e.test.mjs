@@ -56,7 +56,8 @@ async function server({ allowWriteActions = true } = {}) {
   }
   registerRoutes(ctx, { cfg, recent: { cwd: proj }, stateDir, version: 'test', store })
 
-  const http = createServer((req, res) => routes[0].handler(req, res))
+  const owner = { principal: { kind: 'owner' } }
+  const http = createServer((req, res) => routes[0].handler(req, res, owner))
   await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve))
   const base = `http://127.0.0.1:${http.address().port}`
 

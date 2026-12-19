@@ -1,7 +1,7 @@
 /** The bare-write guard: which paths it protects, and when it stands down. */
 
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -220,17 +220,18 @@ test('apply_patch is refused for every file its patch touches', () => {
   assert.match(mixed, /memory_append/)
 })
 
-test('a differently-cased memory path is still refused on Windows', () => {
+test('a differently-cased memory path follows the filesystem case rules', () => {
   const { cfg, cwd } = fixture()
   const { ctx, captured } = fakeCtx()
   registerWriteGuard(ctx, { cfg, t })
   const agent = { session: { header: { cwd } } }
 
-  // The memory directory itself does not exist under this spelling, so canon()
-  // falls back to the caller's case. On Windows that is the same directory.
+  // On a case-insensitive filesystem (Windows, or macOS's default APFS) this
+  // spelling names the same directory and must be refused. On a case-sensitive
+  // filesystem it names a different directory outside the memory tree.
   const variant = join(cwd, '.WORKBUDDY', 'memory', 'NEW.md')
   const denied = captured.guard({ name: 'write', arguments: { file_path: variant }, agent })
-  if (process.platform === 'win32') assert.match(denied ?? '', /memory_append/)
+  if (existsSync(join(cwd, '.WORKBUDDY'))) assert.match(denied ?? '', /memory_append/)
   else assert.equal(denied, undefined)
 })
 

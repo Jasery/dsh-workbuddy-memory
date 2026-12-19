@@ -48,8 +48,10 @@ async function harness({ readOnly = false, allowWriteActions = false, recent = {
   assert.equal(routes.length, 1)
   assert.equal(routes[0].kind, 'prefix')
   assert.equal(routes[0].path, '/workbuddy-memory')
+  assert.equal(routes[0].auth, 'required')
 
-  const call = (url, { method = 'GET', headers = {}, body } = {}) =>
+  const owner = { principal: { kind: 'owner' } }
+  const call = (url, { method = 'GET', headers = {}, body, peer = owner, omitPeer = false } = {}) =>
     new Promise((resolve) => {
       const res = {
         status: 0,
@@ -68,7 +70,8 @@ async function harness({ readOnly = false, allowWriteActions = false, recent = {
       req.url = url
       req.method = method
       req.headers = headers
-      void routes[0].handler(req, res)
+      if (omitPeer) void routes[0].handler(req, res)
+      else void routes[0].handler(req, res, peer)
     })
 
   return { call, home, cfg, store }
@@ -132,21 +135,48 @@ test('read routes only answer GET, and only the panel may write', async () => {
   assert.equal(same.status, 200)
 })
 
-test('the connection trust fence decides before any routing', async () => {
-  // A DNS-rebinding page sends a matching Host and Origin, so the local origin
-  // check cannot see it. The host's own fence can, and it is asked first.
-  const rejected = await harness({ connection: { requestRejection: () => 403 } })
-  const blocked = await rejected.call('/workbuddy-memory/state', {
-    headers: { origin: 'http://evil.tld:1234', host: 'evil.tld:1234' },
+test('every panel route requires an owner peer', async () => {
+  const { call } = await harness({ allowWriteActions: true })
+  const nonOwner = { principal: { kind: 'paired-device' } }
+
+  for (const url of [
+    '/workbuddy-memory/state',
+    '/workbuddy-memory/content?target=user-memory',
+    '/workbuddy-memory/revisions?target=user-memory',
+    '/workbuddy-memory/revision?target=user-memory&name=nope.md',
+  ]) {
+    const denied = await call(url, { peer: nonOwner })
+    assert.equal(denied.status, 403, url)
+    assert.equal(JSON.parse(denied.body).code, 'owner_required', url)
+  }
+
+  const write = await call('/workbuddy-memory/action', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ type: 'remove', target: 'project-memory', section: 'x', line: 1 }),
+    peer: nonOwner,
   })
-  assert.equal(blocked.status, 403)
-  assert.equal(JSON.parse(blocked.body).code, 'untrusted')
+  assert.equal(write.status, 403)
+  assert.equal(JSON.parse(write.body).code, 'owner_required')
 
-  const unauthenticated = await harness({ connection: { requestRejection: () => 401 } })
-  const anonymous = await unauthenticated.call('/workbuddy-memory/content?target=user-memory')
-  assert.equal(anonymous.status, 401)
+  const anonymous = await call('/workbuddy-memory/state', { peer: null })
+  assert.equal(anonymous.status, 403)
+  assert.equal(JSON.parse(anonymous.body).code, 'owner_required')
 
-  // A fence that throws must fail closed, not open.
+  const owner = await call('/workbuddy-memory/state')
+  assert.equal(owner.status, 200)
+})
+
+test('a host older than 0.2.3-alpha.1 falls back to the legacy connection fence', async () => {
+  const admitted = await harness({ connection: { requestRejection: () => undefined } })
+  const ok = await admitted.call('/workbuddy-memory/state', { omitPeer: true })
+  assert.equal(ok.status, 200)
+
+  const denied = await harness({ connection: { requestRejection: () => 401 } })
+  const unauthorized = await denied.call('/workbuddy-memory/content?target=user-memory', { omitPeer: true })
+  assert.equal(unauthorized.status, 401)
+  assert.equal(JSON.parse(unauthorized.body).code, 'untrusted')
+
   const broken = await harness({
     connection: {
       requestRejection() {
@@ -154,11 +184,23 @@ test('the connection trust fence decides before any routing', async () => {
       },
     },
   })
-  assert.equal((await broken.call('/workbuddy-memory/state')).status, 403)
+  assert.equal((await broken.call('/workbuddy-memory/state', { omitPeer: true })).status, 403)
+})
 
-  // An admitted request passes through to the normal routing.
-  const admitted = await harness({ connection: { requestRejection: () => undefined } })
-  assert.equal((await admitted.call('/workbuddy-memory/state')).status, 200)
+test('a peer-less request on a current host fails closed, and a peer skips the legacy fence', async () => {
+  // Current DSH has no requestRejection; no peer therefore cannot be admitted.
+  const current = await harness()
+  const denied = await current.call('/workbuddy-memory/state', { omitPeer: true })
+  assert.equal(denied.status, 403)
+  assert.equal(JSON.parse(denied.body).code, 'owner_required')
+
+  // When the host supplies a peer, the old fence is never consulted.
+  const legacyFenceWouldDeny = await harness({ connection: { requestRejection: () => 403 } })
+  const owner = await legacyFenceWouldDeny.call('/workbuddy-memory/state')
+  assert.equal(owner.status, 200)
+  const nonOwner = await legacyFenceWouldDeny.call('/workbuddy-memory/state', { peer: { principal: { kind: 'paired-device' } } })
+  assert.equal(nonOwner.status, 403)
+  assert.equal(JSON.parse(nonOwner.body).code, 'owner_required')
 })
 
 test('read-only config is reported', async () => {
@@ -271,7 +313,7 @@ async function archiveHarness() {
       req.url = '/workbuddy-memory/action'
       req.method = 'POST'
       req.headers = { 'content-type': 'application/json' }
-      void routes[0].handler(req, res)
+      void routes[0].handler(req, res, { principal: { kind: 'owner' } })
     })
 
   return { post, memDir }

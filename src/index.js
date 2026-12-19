@@ -15,6 +15,7 @@ import { registerRoutes } from './host/routes.js'
 import { createProjectCatalog } from './host/catalog.js'
 import { createStore } from './write/store.js'
 import { resolveStateDir } from './paths.js'
+import { registerMemoryCommand } from './commands.js'
 
 export const name = 'dsh-workbuddy-memory'
 export const inject = ['systemPrompt', 'tools']
@@ -224,6 +225,22 @@ export function apply(ctx, config) {
   mountTools()
   mountGuard()
   mountRoutes()
+
+  try {
+    ctx.inject(['commands'], (scoped) => {
+      try {
+        registerMemoryCommand(scoped, {
+          cfg,
+          t,
+          lastAssembly: (session) => sections?.lastAssembly?.(session) ?? null,
+        })
+      } catch (error) {
+        ctx.logger?.warn?.(`[workbuddy-memory] command registration failed: ${error?.message ?? error}`)
+      }
+    })
+  } catch (error) {
+    ctx.logger?.warn?.(`[workbuddy-memory] command injection failed: ${error?.message ?? error}`)
+  }
 
   /**
    * The host rewrites the references in place, then names the paths it changed.

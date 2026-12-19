@@ -253,6 +253,7 @@ window.__ModuleLoader__.load({
 
       // status codes
       'code.write_actions_disabled': '面板写操作未开启：到设置页把「面板写操作」打开。',
+      'code.owner_required': '没有权限：记忆面板仅限本机所有者访问。',
       'code.read_only': '只读模式已开启，写入被拒绝。',
       'code.write_disabled': '写入开关是关的。',
       'code.conflict': '文件在你编辑期间被改过。',
@@ -655,6 +656,7 @@ window.__ModuleLoader__.load({
       'layer.copied': 'Copied',
 
       'code.write_actions_disabled': 'Panel write actions are off: enable "Panel write actions" in settings.',
+      'code.owner_required': 'Not allowed: the memory panel is limited to the local owner.',
       'code.read_only': 'Read-only mode is on; the write was refused.',
       'code.write_disabled': 'The write switch is off.',
       'code.conflict': 'The file changed while you were editing.',
@@ -1859,6 +1861,7 @@ window.__ModuleLoader__.load({
     // text follows the active language instead of whatever it was at load time.
     const MESSAGES = {
       write_actions_disabled: 'code.write_actions_disabled',
+      owner_required: 'code.owner_required',
       read_only: 'code.read_only',
       write_disabled: 'code.write_disabled',
       conflict: 'code.conflict',

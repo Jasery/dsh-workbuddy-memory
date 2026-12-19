@@ -43,39 +43,6 @@ function send(res, status, body) {
 }
 
 /**
- * Whether the composition's connection service refuses this request.
- *
- * `connection.requestRejection` is the host's own Host/Origin fence plus the
- * browser-authentication check: it defeats DNS rebinding (a hostile page served
- * from `http://evil.tld:<port>` sends a matching `Host` and `Origin`, so an
- * origin-vs-host comparison alone cannot tell it apart) and rejects a caller
- * that never logged in. Every host-owned route asks it first; this plugin's
- * routes must too, because a write here lands in `MEMORY.md`, which the next
- * turn injects into the system prompt.
- *
- * The service is read lazily and without `inject`: headless and test profiles
- * compose a web server without a connection service, and that must degrade to
- * the local origin check rather than fail the plugin.
- *
- * @returns {number|undefined} HTTP status to answer with, or `undefined` to continue.
- */
-function trustRejection(ctx, req) {
-  let connection = null
-  try {
-    connection = ctx.get?.('connection') ?? null
-  } catch {
-    connection = null
-  }
-  if (!connection || typeof connection.requestRejection !== 'function') return undefined
-  try {
-    return connection.requestRejection(req)
-  } catch {
-    // A fence that throws must not become an open door.
-    return 403
-  }
-}
-
-/**
  * A caller-supplied idempotency key, when it looks like one.
  *
  * The panel sends one per click; a retry of that click therefore replays
@@ -92,7 +59,8 @@ function clientOperationId(input) {
   return trimmed.length > 0 && trimmed.length <= 128 ? trimmed : undefined
 }
 
-/** Only answer same-origin pages and non-browser clients that send no Origin. */function sameOrigin(req) {
+/** Only answer same-origin pages and non-browser clients that send no Origin. */
+function sameOrigin(req) {
   const origin = req.headers?.origin
   if (typeof origin !== 'string' || origin.length === 0) return true
   const host = req.headers?.host
@@ -101,6 +69,40 @@ function clientOperationId(input) {
     return new URL(origin).host === host
   } catch {
     return false
+  }
+}
+
+/**
+ * Decide whether a request may enter the panel routes.
+ *
+ * DSH 0.2.3-alpha.1 added the webserver auth policy and passes the admitted
+ * `peer` as the handler's third argument. On those hosts (including 0.3) only
+ * the local owner is allowed. A host older than that calls the handler with
+ * only `(req, res)`; its connection service exposes `requestRejection`, which
+ * is the compatibility fence. A peer-less request on a current host has no
+ * such fence and must fail closed.
+ *
+ * @returns {{ status: number, code: string }|undefined} undefined when admitted.
+ */
+function routeRejection(ctx, req, peer) {
+  if (peer !== undefined) {
+    return peer?.principal?.kind === 'owner' ? undefined : { status: 403, code: 'owner_required' }
+  }
+
+  let connection = null
+  try {
+    connection = ctx.get?.('connection') ?? null
+  } catch {
+    connection = null
+  }
+  if (!connection || typeof connection.requestRejection !== 'function') {
+    return { status: 403, code: 'owner_required' }
+  }
+  try {
+    const status = connection.requestRejection(req)
+    return status === undefined ? undefined : { status, code: 'untrusted' }
+  } catch {
+    return { status: 403, code: 'untrusted' }
   }
 }
 
@@ -645,13 +647,11 @@ export function registerRoutes(ctx, { cfg, recent, stateDir, version, store, cat
       server.register({
         kind: 'prefix',
         path: PREFIX,
-        handler: async (req, res) => {
+        auth: 'required',
+        handler: async (req, res, peer) => {
           try {
-            // The host fence first: it owns DNS rebinding and login. The local
-            // origin check below stays as a second gate for profiles that
-            // compose a web server without a connection service.
-            const rejection = trustRejection(ctx, req)
-            if (rejection !== undefined) return send(res, rejection, { ok: false, code: 'untrusted' })
+            const rejection = routeRejection(ctx, req, peer)
+            if (rejection !== undefined) return send(res, rejection.status, { ok: false, code: rejection.code })
             if (!sameOrigin(req)) return send(res, 403, { ok: false, code: 'cross_origin' })
             const url = new URL(req.url ?? '/', 'http://127.0.0.1')
             const route = url.pathname.slice(PREFIX.length) || '/'

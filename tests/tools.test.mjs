@@ -18,6 +18,13 @@ import { createStore } from '../src/write/store.js'
 
 const t = createTranslator('zh')
 
+/** A `YYYY-MM-DD` stamp `days` away from today on the local calendar. */
+function dayStamp(days = 0) {
+  const today = new Date()
+  const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+}
+
 /** The five tools the model gets. Management (prune/restore/revisions) is the panel's. */
 function fixture(config = {}) {
   const root = mkdtempSync(join(tmpdir(), 'wbm-tools-'))
@@ -373,15 +380,21 @@ test('memory_prune is not in the model catalog, and the store still plans then r
   // contract it fronted is unchanged: a plan first, then an apply bound to it.
   const { tools, store, probe, dir } = fixture()
   assert.equal(tools.prune, undefined, 'the model has no prune tool')
-  writeFileSync(join(dir, '2026-01-02.md'), '- 很久以前的一条\n', 'utf8')
+  // Isolate the candidate set from the fixture's fixed-date daily note and
+  // from the real calendar: the old file is 45 days old, the recent one is not.
+  fs.rmSync(join(dir, '2026-11-08.md'))
+  const old = dayStamp(-45)
+  const recent = dayStamp(-1)
+  writeFileSync(join(dir, `${old}.md`), '- 很久以前的一条\n', 'utf8')
+  writeFileSync(join(dir, `${recent}.md`), '- 昨天的一条\n', 'utf8')
 
   const plan = await store.prune({ beforeDays: 30 }, probe())
   assert.equal(plan.ok, true)
   assert.equal(plan.dryRun, true)
-  assert.deepEqual(plan.candidates.map((row) => row.date), ['2026-01-02'])
+  assert.deepEqual(plan.candidates.map((row) => row.date), [old])
   assert.equal(typeof plan.planId, 'string')
   // A dry run must not move the file or touch MEMORY.
-  assert.equal(readFileSync(join(dir, '2026-01-02.md'), 'utf8'), '- 很久以前的一条\n')
+  assert.equal(readFileSync(join(dir, `${old}.md`), 'utf8'), '- 很久以前的一条\n')
   assert.equal(readFileSync(join(dir, 'MEMORY.md'), 'utf8').includes('很久以前的一条'), false)
 
   // An apply that guesses the set is exactly the unsafe retry this contract
@@ -389,11 +402,11 @@ test('memory_prune is not in the model catalog, and the store still plans then r
   const done = await store.prune({ beforeDays: 30, dryRun: false, operationId: 'op-1' }, probe())
   assert.equal(done.ok, false)
   assert.equal(done.code, 'plan_required')
-  assert.equal(existsSync(join(dir, '2026-01-02.md')), true)
-  assert.equal(existsSync(join(dir, 'archive', '2026-01-02.md')), false)
+  assert.equal(existsSync(join(dir, `${old}.md`)), true)
+  assert.equal(existsSync(join(dir, 'archive', `${old}.md`)), false)
   const memory = readFileSync(join(dir, 'MEMORY.md'), 'utf8')
   assert.equal(memory.includes('很久以前的一条'), false)
-  assert.equal(memory.includes('2026-01-02'), false)
+  assert.equal(memory.includes(old), false)
 })
 
 test('the store archive accepts an explicit date list', async () => {
@@ -843,4 +856,128 @@ test('memory_edit on a daily note still refuses an ambiguous match', async () =>
   assert.equal(result.ok, false)
   assert.equal(result.code, 'ambiguous')
   assert.equal(readFileSync(daily, 'utf8'), '## 进展\n\n- 同一句话\n- 同一句话\n', 'nothing was written')
+})
+
+/** Run the host's output → meta → presentResult path for one tool value. */
+function presentTool(tool, args, value) {
+  const content = tool.output.render(args, value)
+  const meta = tool.output.presentationMeta ? tool.output.presentationMeta(args, value) : null
+  return {
+    content,
+    meta,
+    view: tool.presentResult ? tool.presentResult(args, { content, isError: false, meta }) : undefined,
+  }
+}
+
+test('the five tools expose native presenters; only the read-only tools are concurrency-safe', () => {
+  const f = fixture()
+  for (const tool of Object.values(f.tools)) {
+    assert.equal(typeof tool.presentCall, 'function', tool.name)
+    assert.equal(typeof tool.presentResult, 'function', tool.name)
+    assert.equal(typeof tool.output.presentationMeta, 'function', tool.name)
+  }
+  assert.equal(f.tools.status.presentCall({}).card, 'generic')
+  assert.equal(f.tools.status.isConcurrencySafe({}), true)
+  assert.equal(f.tools.read.isConcurrencySafe({ target: 'project-memory' }), true)
+  assert.equal(f.tools.search.isConcurrencySafe({ query: 'x' }), true)
+  assert.equal(f.tools.append.isConcurrencySafe, undefined)
+  assert.equal(f.tools.edit.isConcurrencySafe, undefined)
+  assert.equal(f.tools.read.presentCall({ target: 'project-memory' }).kind, 'read')
+  assert.equal(f.tools.search.presentCall({ query: 'x' }).kind, 'search')
+  assert.equal(f.tools.append.presentCall({ target: 'project-memory', text: 'x' }).kind, 'edit')
+  assert.equal(f.tools.edit.presentCall({ target: 'project-memory', section: 'A', match: 'x' }).kind, 'edit')
+})
+
+test('read, search and status presenters carry card metadata and keep model text free of hidden fields', async () => {
+  const f = fixture()
+
+  const statusValue = await f.tools.status.execute({}, f.exec)
+  const status = presentTool(f.tools.status, {}, statusValue)
+  assert.deepEqual(losslessViolations(status.meta), [])
+  assert.equal(status.view.card, 'generic')
+  assert.match(status.view.content[0].text, /Status: ok/)
+  assert.equal(JSON.parse(status.content[0].text).ok, true)
+
+  const readArgs = { target: 'project-memory' }
+  const readValue = await f.tools.read.execute(readArgs, f.exec)
+  const read = presentTool(f.tools.read, readArgs, readValue)
+  assert.deepEqual(losslessViolations(read.meta), [])
+  assert.equal(read.view.card, 'read')
+  assert.equal(read.view.path, readValue.path)
+  assert.equal(read.view.offset, 1)
+  assert.equal(read.view.lines[0].number, 1)
+  assert.match(read.view.lines[0].text, /偏好/)
+  assert.equal(read.view.totalLines, readValue.totalLines)
+  const rendered = JSON.parse(read.content[0].text)
+  assert.equal('lineStart' in rendered, false)
+  assert.equal('totalLines' in rendered, false)
+  assert.equal(rendered.content, readValue.content)
+
+  const searchArgs = { query: '用简体中文', scope: 'all' }
+  const searchValue = await f.tools.search.execute(searchArgs, f.exec)
+  const search = presentTool(f.tools.search, searchArgs, searchValue)
+  assert.deepEqual(losslessViolations(search.meta), [])
+  assert.equal(search.view.card, 'search')
+  assert.equal(search.view.shape, 'matches')
+  assert.equal(search.view.files.length >= 1, true)
+  assert.match(search.view.files[0].path, /project\/MEMORY\.md/)
+  assert.equal(search.view.files[0].matches[0].lineNumber, searchValue.hits[0].line)
+  assert.equal(search.view.total, searchValue.hits.length)
+  assert.equal(search.view.truncated, false)
+})
+
+test('append and edit presenters turn the applied change into a diff card, hidden from the model text', async () => {
+  const f = fixture()
+
+  const appendArgs = { target: 'project-memory', section: '偏好', text: '新增偏好' }
+  const appendValue = await f.tools.append.execute(appendArgs, f.exec)
+  assert.equal(appendValue.ok, true)
+  const append = presentTool(f.tools.append, appendArgs, appendValue)
+  assert.deepEqual(losslessViolations(append.meta), [])
+  assert.equal(append.view.card, 'diff')
+  assert.match(append.view.title, /Append/)
+  assert.equal(append.view.diffs[0].path, appendValue.path)
+  assert.match(append.view.diffs[0].newText, /新增偏好/)
+  assert.match(append.view.diffs[0].oldText ?? '', /偏好/)
+  assert.equal('diff' in JSON.parse(append.content[0].text), false)
+
+  const read1 = await f.tools.read.execute({ target: 'project-memory' }, f.exec)
+  const editArgs = {
+    target: 'project-memory',
+    section: '偏好',
+    match: '新增偏好',
+    replacement: '修改后的偏好',
+    expectedRevision: read1.revision,
+  }
+  const editValue = await f.tools.edit.execute(editArgs, f.exec)
+  assert.equal(editValue.ok, true)
+  const edit = presentTool(f.tools.edit, editArgs, editValue)
+  assert.equal(edit.view.card, 'diff')
+  assert.match(edit.view.title, /Edit/)
+  assert.match(edit.view.diffs[0].oldText, /新增偏好/)
+  assert.match(edit.view.diffs[0].newText, /修改后的偏好/)
+  assert.equal('diff' in JSON.parse(edit.content[0].text), false)
+
+  const read2 = await f.tools.read.execute({ target: 'project-memory' }, f.exec)
+  const removeArgs = {
+    target: 'project-memory',
+    section: '偏好',
+    match: '修改后的偏好',
+    mode: 'remove',
+    expectedRevision: read2.revision,
+  }
+  const removeValue = await f.tools.edit.execute(removeArgs, f.exec)
+  assert.equal(removeValue.ok, true)
+  const remove = presentTool(f.tools.edit, removeArgs, removeValue)
+  assert.equal(remove.view.card, 'diff')
+  assert.match(remove.view.title, /Remove from/)
+  assert.match(remove.view.diffs[0].oldText, /修改后的偏好/)
+  assert.equal(remove.view.diffs[0].newText.includes('修改后的偏好'), false)
+  assert.equal('diff' in JSON.parse(remove.content[0].text), false)
+
+  // A refused write has no diff metadata, so the generic result rendering stays.
+  const failed = await f.tools.append.execute({ target: 'project-memory', section: '偏好', text: 'a\nb' }, f.exec)
+  assert.equal(failed.ok, false)
+  assert.equal(f.tools.append.output.presentationMeta(appendArgs, failed), null)
+  assert.equal(presentTool(f.tools.append, appendArgs, failed).view, undefined)
 })

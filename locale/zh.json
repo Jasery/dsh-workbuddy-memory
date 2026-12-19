@@ -1,4 +1,11 @@
 {
+  "meta": {
+    "title": "WorkBuddy 记忆桥",
+    "description": "让 DSH 共用 WorkBuddy 的 Markdown 记忆：分层注入提示词、按需检索与读写工具，以及带版本校验与备份的记忆面板。"
+  },
+  "command.memory.description": "查询 WorkBuddy 记忆，不经过模型（只读）",
+  "command.memory.hint": "status | search <字面串>（全部记忆） | read <目标> [小节]",
+  "command.memory.usage": "用法：/memory status | /memory search <字面串> | /memory read <目标> [小节]",
   "section.project": "项目记忆",
   "section.rules": "记忆写入规则",
   "section.user": "用户记忆",

@@ -27,6 +27,7 @@ import { appendToSection, editEntry, editEntryAt, removeSection, replaceSectionB
 import { analyzeMemory } from '../layers.js'
 import { resolveLanguage } from '../locale.js'
 import { ARCHIVE_AFTER_DAYS, PLAN_LIMITS, createPlanStore, newPlanId, nextArchivePath, readMoveSource, scanCandidates } from './archive.js'
+import { hunkDiff } from './diff.js'
 import {
   appendFileDurable,
   contentRevision,
@@ -456,6 +457,10 @@ export function createStore({ cfg, stateDir, onCommit }) {
         created: Boolean(output.created),
         section: output.section ?? null,
         ...extra,
+      }
+      if (action === 'append' || action === 'edit' || action === 'remove') {
+        const diff = hunkDiff(path, current.text, afterText)
+        if (diff) planned.diff = diff
       }
 
       // No byte changed (a restore that restores the current text): report it
@@ -1552,7 +1557,8 @@ export function createStore({ cfg, stateDir, onCommit }) {
       }
 
       const actual = contentRevision(after.text)
-      const result = { ok: true, revision: actual, path, bytes: after.bytes, appended: true }
+      const diff = hunkDiff(path, current.text, after.text)
+      const result = { ok: true, revision: actual, path, bytes: after.bytes, appended: true, ...(diff ? { diff } : {}) }
       if (id) {
         const done = markReceipt(tx, record, { status: 'committed', after: actual, result })
         if (!done.ok) {

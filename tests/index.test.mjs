@@ -10,8 +10,8 @@ import { apply, inject, name } from '../src/index.js'
 import { Config } from '../src/config.js'
 
 /** Context that records every registration instead of mounting a real host. */
-function fakeCtx({ withWebServer = true, withGuard = true, withSlots = false, withEvents = false } = {}) {
-  const record = { sections: [], tools: [], routes: [], injected: [], guards: 0, toolDefs: [], sectionDefs: [], handlers: {} }
+function fakeCtx({ withWebServer = true, withGuard = true, withSlots = false, withEvents = false, withCommands = true } = {}) {
+  const record = { sections: [], tools: [], routes: [], commands: [], injected: [], guards: 0, toolDefs: [], sectionDefs: [], handlers: {} }
 
   /** Remove one value from a list the way the host disposes a registration. */
   const remove = (list, value) => {
@@ -68,7 +68,9 @@ function fakeCtx({ withWebServer = true, withGuard = true, withSlots = false, wi
       record.injected.push(services.join(','))
       if (services.includes('webServer') && !withWebServer) return
       if (services.includes('configForms') && !withSlots) return
+      if (services.includes('commands') && !withCommands) return
       const before = record.routes.length
+      const beforeCommands = record.commands.length
       callback({
         ...ctx,
         webServer: withWebServer
@@ -89,11 +91,20 @@ function fakeCtx({ withWebServer = true, withGuard = true, withSlots = false, wi
               },
             }
           : undefined,
+        commands: withCommands
+          ? {
+              register(definition) {
+                record.commands.push(definition)
+                return () => remove(record.commands, definition)
+              },
+            }
+          : undefined,
       })
       // The fake's callback runs synchronously, so the routes it added can be
       // removed by the same kind of disposer a real fiber would provide.
       return () => {
         record.routes.splice(before)
+        record.commands.splice(beforeCommands)
       }
     },
   }
@@ -146,7 +157,9 @@ test('apply mounts four sections, the five model tools, one guard and the panel 
   assert.deepEqual(record.tools, FIVE)
   assert.equal(record.guards, 1)
   assert.deepEqual(record.routes, ['/workbuddy-memory'])
-  assert.deepEqual(record.injected, ['webServer'])
+  assert.deepEqual(record.injected, ['webServer', 'commands'])
+  assert.deepEqual(record.commands.map((command) => command.name), ['memory'])
+  assert.equal(record.commands[0].input?.attachments, undefined)
   void home
   void root
 })
@@ -216,14 +229,25 @@ test('a host without tools.guard does not lose the rest', () => {
   assert.equal(record.tools.length, 5)
 })
 
-test('ui.enabled: false leaves the routes unregistered', () => {
+test('ui.enabled: false leaves the routes unregistered but keeps the read-only command', () => {
   const { config, root } = workspace()
   const { ctx, record } = fakeCtx()
   apply(ctx, { ...config, ui: { enabled: false } })
 
   assert.deepEqual(record.routes, [])
-  assert.deepEqual(record.injected, [])
+  assert.deepEqual(record.injected, ['commands'])
+  assert.deepEqual(record.commands.map((command) => command.name), ['memory'])
   void root
+})
+
+test('a host without the commands service still gets the rest', () => {
+  const { config } = workspace()
+  const { ctx, record } = fakeCtx({ withCommands: false })
+  apply(ctx, config)
+
+  assert.deepEqual(record.commands, [])
+  assert.deepEqual(record.tools, FIVE)
+  assert.equal(record.routes.length, 1)
 })
 
 test('read-only mode still mounts the tools that can explain it', () => {

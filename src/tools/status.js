@@ -28,14 +28,49 @@ export function statusTool({ cfg, t, ctx, lastAssembly }) {
     output: {
       schema: { type: 'object', additionalProperties: true },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+      presentationMeta: (_args, value) => ({
+        status: typeof value?.status === 'string' ? value.status : null,
+        mode: typeof value?.mode === 'string' ? value.mode : null,
+        writable: value?.writable === true,
+        project: typeof value?.paths?.project === 'string' ? value.paths.project : null,
+        user: typeof value?.paths?.user === 'string' ? value.paths.user : null,
+        warnings: Array.isArray(value?.warnings) ? value.warnings.filter((line) => typeof line === 'string').slice(0, 4) : [],
+        compatibility: Array.isArray(value?.compatibility)
+          ? value.compatibility.filter((line) => typeof line === 'string').slice(0, 20)
+          : [],
+      }),
     },
+    presentCall: () => ({ card: 'generic', title: 'Check WorkBuddy memory status', kind: 'read' }),
+    presentResult: (_args, result) => {
+      if (result.isError) return undefined
+      const meta = result.meta
+      if (!meta || typeof meta !== 'object') return undefined
+      const lines = [
+        `Status: ${meta.status ?? 'unknown'}`,
+        `Mode: ${meta.mode ?? 'unknown'}`,
+        `Writable: ${meta.writable === true ? 'yes' : 'no'}`,
+        `Project: ${typeof meta.project === 'string' ? meta.project : '(none)'}`,
+        `User: ${typeof meta.user === 'string' ? meta.user : '(none)'}`,
+      ]
+      if (Array.isArray(meta.warnings) && meta.warnings.length > 0) lines.push(`Warnings: ${meta.warnings.join('; ')}`)
+      if (Array.isArray(meta.compatibility) && meta.compatibility.length > 0) {
+        lines.push(`Compatibility: ${meta.compatibility.join(', ')}`)
+      }
+      return { card: 'generic', title: 'WorkBuddy memory status', content: [{ type: 'text', text: lines.join('\n') }] }
+    },
+    isConcurrencySafe: () => true,
     async execute(_args, exec) {
-      const cwd = resolveCwd({ agent: exec?.agent }, ctx) ?? null
-      const probe = probeEnvironment({ cfg, cwd, detail: false })
-      const session = exec?.agent?.session
-      return describeBrief(probe, cfg, lastAssembly?.(session) ?? null, t)
+      return runStatus({ cfg, t, ctx, lastAssembly }, exec)
     },
   })
+}
+
+/** Shared by the model tool and the `/memory status` human command. */
+export function runStatus({ cfg, t, ctx, lastAssembly }, exec) {
+  const cwd = resolveCwd({ agent: exec?.agent }, ctx) ?? null
+  const probe = probeEnvironment({ cfg, cwd, detail: false })
+  const session = exec?.agent?.session
+  return describeBrief(probe, cfg, lastAssembly?.(session) ?? null, t)
 }
 
 /**

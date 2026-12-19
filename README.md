@@ -75,7 +75,7 @@ line. Nothing rewrites an old file on its own — the split is your decision.
 dsh plugin --profile web add dsh-workbuddy-memory
 ```
 
-Requires DSH `>= 0.2.0`. Verified to load and run on DSH 0.3.0-rc.4 (see §17 of the implementation notes). Do not hand-write an `insert:` block into
+Requires DSH `>= 0.2.0 < 0.4.0`. Verified to load and run on DSH 0.3.0-rc.4 (see §17–§18 of the implementation notes). Do not hand-write an `insert:` block into
 `cordis.patch.yml` — the config card writes an id-targeted override, and both
 together become two records with the same id.
 
@@ -104,6 +104,12 @@ Bulk work — rewriting a section, restoring a backup, archiving old daily notes
 happens **in the panel**, where a person sees the diff before the write. Those are
 deliberately not tools: the same destructive edit driven by a model has nothing in
 front of it but its own reasoning.
+
+On DSH 0.3, tool calls render with native cards: read, search, and the applied diff
+for `memory_append` / `memory_edit`; the read-only tools (`memory_status` /
+`memory_read` / `memory_search`) declare themselves concurrency-safe. A read-only
+`/memory` command offers `/memory status`, `/memory search <literal>` (all memory),
+and `/memory read <target> [section]` without a model round trip.
 
 ## Panel
 
@@ -186,7 +192,7 @@ The panel explains these in your language; the model gets the same codes.
 | The character counts in `memory_status` | This plugin's own contribution in UTF-16 units, not a token count or a cost |
 | A read fails | Degrades to "inject nothing"; it never breaks a turn |
 
-CI runs on Linux (Node 20 / 22 / 24) and Windows (Node 24). On 2026-12-19 the suite was also re-run on macOS + Node 24.22.3 with DSH 0.3.0-rc.4: 492 of 494 tests passed; the two failures are test-side date and case assumptions (see §17 of the implementation notes).
+CI runs on Linux (Node 20 / 22 / 24) and Windows (Node 24). On 2026-12-19 the suite was also re-run on macOS + Node 24.22.3: 505 of 505 tests passed, with the locked 0.2.2-rc.2 packages and with the DSH 0.3.0-rc.4 host packages (see §17–§18 of the implementation notes). The CI workflow itself was not changed.
 
 ## Development
 
