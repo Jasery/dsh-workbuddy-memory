@@ -257,17 +257,17 @@
 <div class="top-rule"></div>
 <div class="wrap">
   <header class="hero">
-    <div class="eyebrow"><span><span class="dot"></span>DSH PLUGIN AUDIT</span><span>2026-12-19 · Asia/Shanghai</span></div>
+    <div class="eyebrow"><span><span class="dot"></span>DSH PLUGIN AUDIT · 复查版</span><span>2026-12-19 · 21:58 · Asia/Shanghai</span></div>
     <h1>DSH 0.3 适配审查<br><em>dsh-workbuddy-memory</em></h1>
     <p class="lede">从 0.2.7 到 0.3.0-rc.4：运行时还活着，但认证栅栏、测试与兼容性声明已经落后；原生工具卡片、<code>/memory</code> 命令和本地化元数据是 0.3 里最值得加的三样东西。</p>
     <div class="verdict-row">
       <div class="verdict ok"><span class="k">运行态</span><strong>插件在线</strong><small>0.2.7 · 5 个模型工具 · 3 个客户端入口 active</small></div>
       <div class="verdict warn"><span class="k">测试</span><strong>492 / 494</strong><small>2 条失败与 0.3 无关：日期炸弹 + macOS 大小写假设</small></div>
-      <div class="verdict bad"><span class="k">必须先看</span><strong>2 个 P0</strong><small>工作区不是发布版；面板路由仍调用已移除的认证 API</small></div>
+      <div class="verdict bad"><span class="k">P0 待办</span><strong>1 个 P0</strong><small>工作区已同步（原 P0-A 已解决）；面板路由仍调用已移除的认证 API</small></div>
       <div class="verdict mark"><span class="k">最适合加</span><strong>3 个新特性</strong><small>原生工具卡片与并发 · <code>/memory</code> 命令 · locale meta</small></div>
     </div>
     <nav class="toc" aria-label="目录">
-      <a href="#drift">01 对象校准</a>
+      <a href="#drift">01 复查更新</a>
       <a href="#evidence">02 实测记录</a>
       <a href="#findings">03 问题与修复</a>
       <a href="#features">04 适合加的新特性</a>
@@ -279,10 +279,10 @@
 
   <main>
     <div class="alert" id="drift">
-      <span class="alert-tag">先校准审查对象</span>
-      <h2>你打开的目录，不是已发布的那个项目</h2>
-      <p>当前工作区 <code>/Users/jasery/git/dsh-workbuddy-memory</code> 只有一个 <code>58cebab init</code>（2026-11-05）：<code>plugin/package.json</code> 版本 <strong>0.1.0</strong>，745 行只读原型，<code>git remote -v</code> 为空。桌面 profile 实际加载的是 npm 包 <strong>dsh-workbuddy-memory@0.2.7</strong>，线上源码在 GitHub <code>Jasery/dsh-workbuddy-memory</code> 的 main（最新提交 <code>b377781</code>，2026-11-24），已有 <code>src/</code> 写入链、分层注入、面板、测试与 CI。</p>
-      <p>因此：本报告的全部审查基于 <strong>0.2.7</strong>；在这个旧目录里改任何东西都不会影响正在运行的插件。开工前请先把当前目录归档或换成 GitHub 仓库的干净副本（下文 P0-A）。</p>
+      <span class="alert-tag">复查更新 · 2026-12-19 21:58</span>
+      <h2>工作区已同步到真仓库；代码未变，旧结论仍成立</h2>
+      <p>你在 21:56 把工作区换成了 GitHub 真仓库：现在 HEAD = <code>143f80c</code>（main，与 <code>origin/main</code> 一致，含 0.2.7 源码与上一版报告），<code>origin</code> 已恢复，<code>package.json</code> 为 0.2.7，旧原型已不在。上次的 <strong>P0-A 已解决</strong>，本报告从 2 个 P0 更新为 <strong>1 个 P0 待办</strong>。</p>
+      <p>但本次复查发现：从 <code>v0.2.7</code> 到当前 HEAD 只有那份审查报告一个文件变化，<strong>没有新的代码修复</strong>。因此 P0-B（路由认证 / owner 校验）、P1-C（两条测试失败）、P1-D（兼容性声明）、P1-E（locale meta）全部仍待处理；实测环境仍是 DSH 0.3.0-rc.4，复跑结果仍为 492 / 494。</p>
     </div>
 
     <section id="evidence">
@@ -296,9 +296,10 @@
             <tr><td>模型工具</td><td><strong>5 个全部可用</strong></td><td><code>cordis_inspect</code> Host · <code>Tool.listTools</code>：<code>memory_status</code>、<code>memory_read</code>、<code>memory_search</code>、<code>memory_append</code>、<code>memory_edit</code></td></tr>
             <tr><td>客户端界面</td><td><strong>3 个入口 active</strong></td><td><code>cordis_inspect</code> Client · <code>Slots.listSubTree</code>：<code>sidebar.panellist</code>、<code>sidebar.right.pane.tab</code>、<code>plugins.bundle.config</code> 都看到 <code>dsh-workbuddy-memory</code> occupant</td></tr>
             <tr><td>面板 HTTP 路由</td><td><strong>401 without browser auth</strong></td><td><code>curl http://127.0.0.1:59042/workbuddy-memory/state</code> → 401，宿主默认 <code>auth:'required'</code> 生效</td></tr>
-            <tr><td>单测 · 0.3 工具包</td><td><strong>492 pass / 2 fail</strong></td><td>临时副本；宿主自带的 0.3.0-rc.4 <code>@deepseek-ai/*</code> 包；Node 24.22.3（Electron as Node）</td></tr>
-            <tr><td>单测 · 0.2 基线</td><td><strong>492 pass / 2 fail</strong></td><td>同一副本改用原 <code>package-lock.json</code> 的 <code>dsh-tools@0.2.2-rc.2</code>；失败项完全相同</td></tr>
-            <tr><td>当前工作区</td><td><strong>0.1.0 原型 · 无 remote</strong></td><td><code>git log --oneline</code> 只有 <code>58cebab init</code>；<code>plugin/package.json</code> → 0.1.0</td></tr>
+            <tr><td>单测 · 0.3 工具包</td><td><strong>492 pass / 2 fail</strong></td><td>21:58 复查复跑（临时副本；宿主自带的 0.3.0-rc.4 <code>@deepseek-ai/*</code> 包；Node 24.22.3，Electron as Node）</td></tr>
+            <tr><td>单测 · 0.2 基线</td><td><strong>492 pass / 2 fail</strong></td><td>21:58 复跑；同一副本改用原 <code>package-lock.json</code> 的 <code>dsh-tools@0.2.2-rc.2</code>；失败项完全相同</td></tr>
+            <tr><td>当前工作区</td><td><strong>0.2.7 · 已同步 origin/main</strong></td><td>HEAD = origin/main = <code>143f80c</code>；<code>origin</code> 已配置；<code>package.json</code> → 0.2.7</td></tr>
+            <tr><td>与 v0.2.7 的代码差异</td><td><strong>无（仅 docs 报告）</strong></td><td><code>git diff --name-only v0.2.7..HEAD</code> 只列出 <code>docs/2026-12-19-dsh-0.3-适配审查与优化建议.html</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -314,19 +315,19 @@
 
     <section id="findings">
       <div class="sec-head"><span class="sec-num">03 / FINDINGS</span><h2>问题与修复</h2></div>
-      <p class="muted">按「问题的描述 → 影响的范围 → 相关代码 → 修复方案」组织；P0 建议先确认再做，P1 进下一个迭代。</p>
+      <p class="muted">按「问题的描述 → 影响的范围 → 相关代码 → 修复方案」组织；P0 建议先确认再做，P1 进下一个迭代。P0-A 已在 2026-12-19 21:56 随工作区同步解决，保留记录便于对照。</p>
 
       <article class="card">
         <div class="finding-head">
-          <span class="pill p0">P0 · A</span>
-          <h3>当前工作区是 0.1.0 旧原型，不是已安装 / 已发布的 0.2.7</h3>
-          <span class="pill verify">已验证</span>
+          <span class="pill verify">已解决 · 原 P0-A</span>
+          <h3>工作区已同步到真仓库（原「工作区是 0.1.0 旧原型」已消除）</h3>
+          <span class="pill verify">21:56 已解决</span>
         </div>
         <div class="four">
-          <div><h4>问题的描述</h4><p>工作区只有一个 <code>58cebab init</code>（2026-11-05），<code>plugin/package.json</code> 是 0.1.0，<code>plugin/index.js</code> 745 行只读代码，<code>git remote -v</code> 为空。桌面 profile 与 npm latest 都是 0.2.7；GitHub main 最新提交 <code>b377781</code>（2026-11-24）。0.2.7 的目录结构（<code>src/</code>、测试、CI、面板）与本目录完全不同。</p></div>
-          <div><h4>影响的范围</h4><p>在本目录做的任何修复都不会生效于当前 profile；拿它当审查对象会得出错误结论；之后改动会与真实仓库分叉。连「现在装的是哪份代码」都会持续混淆。</p></div>
-          <div><h4>相关代码</h4><p class="refs"><code>~/git/dsh-workbuddy-memory/plugin/package.json</code>（0.1.0）<br><code>~/.dsh/profiles/desktop/package.json</code>（<code>dsh-workbuddy-memory: 0.2.7</code>）<br><code>~/.dsh/profiles/desktop/node_modules/dsh-workbuddy-memory/package.json</code>（0.2.7）<br>GitHub <code>Jasery/dsh-workbuddy-memory</code> main @ <code>b377781</code></p></div>
-          <div><h4>修复方案</h4><p>确认唯一真源。若继续 0.2.7：先把旧原型目录改名归档，或新建分支保留，然后 clone GitHub 仓库到 <code>~/git/dsh-workbuddy-memory</code> 并恢复 <code>origin</code> 远端；之后所有修复都在 0.2.7 仓库做。本次未改动任何文件。</p></div>
+          <div><h4>问题的描述</h4><p>初版报告时，工作区只有 <code>58cebab init</code>（2026-11-05）：<code>plugin/package.json</code> 0.1.0、745 行只读原型、无 <code>origin</code>。2026-12-19 21:56 已换成 GitHub 真仓库（main <code>143f80c</code>，0.2.7 + 报告），与 <code>origin/main</code> 一致。</p></div>
+          <div><h4>影响的范围</h4><p>已消除。现在当前目录就是已安装/已发布代码所在的仓库；工作区改动会正确落到 0.2.7 维护线上。profile 仍加载 npm 安装的 0.2.7（不是从工作区链接）。</p></div>
+          <div><h4>相关代码</h4><p class="refs"><code>git log --oneline -3</code> → <code>143f80c</code> / <code>b377781</code><br><code>git remote -v</code> → origin GitHub<br><code>package.json</code> → 0.2.7<br><code>~/.dsh/profiles/desktop/package.json</code> → <code>dsh-workbuddy-memory: 0.2.7</code></p></div>
+          <div><h4>修复方案</h4><p>无需再处理。后续修复直接基于当前 0.2.7 仓库；本轮只改文档，未改任何代码或 profile。</p></div>
         </div>
       </article>
 
@@ -468,7 +469,7 @@
           <h3>阶段 0 · 先让代码与测试回到真实状态</h3>
           <p>不动插件功能，先把地基对齐。</p>
           <ul>
-            <li>确认真源并同步 0.2.7 仓库到工作区（P0-A）；</li>
+            <li><span class="strike">确认真源并同步 0.2.7 仓库到工作区（P0-A）</span> <span class="pill verify">21:56 已完成</span></li>
             <li>给面板路由加 owner Peer 校验并替换掉 <code>requestRejection</code>（P0-B）；</li>
             <li>修两条测试的环境 / 时间依赖，本地跑全量（P1-C）；</li>
             <li>跑 CI，确认恢复绿色。</li>
@@ -494,7 +495,7 @@
           </ul>
         </li>
       </ol>
-      <p class="callout-small">建议从阶段 0 开始做；P0-B 与 P1-C 互相独立，可并行。需要你确认三件事：是否授权我同步/改造仓库、是否把版本兼容范围收紧到 0.3、以及预览图是否要做。</p>
+      <p class="callout-small">仓库同步已完成，阶段 0 剩 P0-B 与 P1-C，二者互相独立，可并行。下一步需要你确认：是否开始修 P0-B 与两条测试、是否把版本兼容范围收紧到 0.3、预览图是否要做。</p>
     </section>
 
     <section id="repro">
@@ -503,10 +504,9 @@
       <details class="evidence">
         <summary>怎么得到 492 / 494 这个结果</summary>
         <div class="body">
-<p>在 <code>/tmp</code> 的临时克隆里安装依赖，用当前运行的 Electron Node（v24.22.3）执行测试；为了模拟宿主版本，把安装包里的 <code>@deepseek-ai/*</code> 包复制到临时 <code>node_modules</code>，没有改应用本体。</p>
-<pre>git clone https://github.com/Jasery/dsh-workbuddy-memory /tmp/dsh-wbm-upstream
-cp -R /tmp/dsh-wbm-upstream /tmp/dsh-wbm-test03
-cd /tmp/dsh-wbm-test03
+<p>2026-12-19 21:58 复查：从当前仓库的 <code>HEAD</code> 导出临时副本安装依赖，用当前运行的 Electron Node（v24.22.3）执行测试；为了模拟宿主版本，把安装包里的 <code>@deepseek-ai/*</code> 包复制到临时 <code>node_modules</code>，没有改应用本体或工作区。</p>
+<pre>git archive HEAD | tar -x -C /tmp/wbm-recheck-03
+cd /tmp/wbm-recheck-03
 npm ci --ignore-scripts
 # 将临时副本的 node_modules/@deepseek-ai 换成从
 # /Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai
@@ -514,7 +514,7 @@ npm ci --ignore-scripts
 ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test
 # ℹ tests 494 / pass 492 / fail 2
 
-# 对照：原锁的 0.2.2-rc.2 包同样 492/494、同一对失败
+# 对照：未替换的临时副本（原锁 dsh-tools@0.2.2-rc.2）同样 492/494、同一对失败
 </pre>
 <p>两条失败：<code>tests/tools.test.mjs:371</code>（prune 候选多了 2026-11-08）与 <code>tests/guard.test.mjs:223</code>（macOS 大小写不敏感）。</p>
         </div>
@@ -524,7 +524,7 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test
         <summary>关键文件与行号索引</summary>
         <div class="body">
 <ul class="refs">
-<li>审查对象：GitHub <code>Jasery/dsh-workbuddy-memory</code> · main <code>b377781</code> · <code>package.json</code> 0.2.7（npm latest）</li>
+<li>审查对象：GitHub <code>Jasery/dsh-workbuddy-memory</code> · main <code>143f80c</code>（v0.2.7 源码 + 审查报告）；工作区 HEAD 与 <code>origin/main</code> 一致</li>
 <li>当前运行：<code>Runtime.getVersion</code> = 0.3.0-rc.4；profile <code>~/.dsh/profiles/desktop</code>；安装 <code>dsh-workbuddy-memory@0.2.7</code></li>
 <li>插件路由：<code>src/host/routes.js:62-76</code>（<code>trustRejection</code>），<code>:645-648</code>（register/handler），<code>:657-673</code>（<code>/action</code>）</li>
 <li>错误 auth 语义：DSH <code>docs/upgrade-guide/v0.2.2-rc.2/connection-page-peer/guide.zh.md</code>；<code>dsh-host-webserver/src/index.ts:122-124, 784-791</code>；owner 检查参考 <code>dsh-host-open-in-app/src/index.ts:173-185</code></li>
@@ -543,7 +543,7 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test
         <summary>本次没做 / 没验证的事</summary>
         <div class="body">
 <ul>
-<li>没有修改任何项目代码、profile 配置或插件安装；报告仅是只读审查结论。</li>
+<li>没有修改任何项目代码、profile 配置或插件安装；21:58 复查只更新了文档（本报告、README 与实现笔记）。</li>
 <li>没有做完整的 DSH 0.3 宿主启动 + 桌面点击回归；运行态结论来自 Cordis Inspect 的 live Tool/Clients 列表与一次 curl，客户端入口 active 不等于每个交互都点过。</li>
 <li>没有改版本号；<code>engines.dsh</code> 的收紧范围是建议，等你确认。</li>
 <li>没有制作预览 / 切图；<code>meta.detail</code> 需要的话再按你的素材规则确认。</li>
@@ -555,8 +555,8 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test
 
   <footer>
     <div class="wrap">
-      <span>DSH 0.3.0-rc.4 × dsh-workbuddy-memory 0.2.7 · 只读审查报告</span>
-      <span>生成于 2026-12-19 · 自包含单文件 · 无外部资源</span>
+      <span>DSH 0.3.0-rc.4 × dsh-workbuddy-memory 0.2.7 · 只读审查报告 · 复查版</span>
+      <span>生成于 2026-12-19 · 复查 21:58 · 自包含单文件 · 无外部资源</span>
     </div>
   </footer>
 </div>

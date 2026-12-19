@@ -328,7 +328,7 @@ operation lock（op-<hash>.lock，只有带 operationId 时）
 - 注册集合固定为 `memory_status` / `memory_read` / `memory_search` / `memory_append` / `memory_edit`。`search.enabled: false` 时 `memory_search` 整个不注册；已撤的四个工具（`memory_prune`、`memory_replace_section`、`memory_list_revisions`、`memory_restore`）没有任何别名空壳。
 - 所有工具结果过一层 `lossless()`：`undefined` → `null`，非有限数 → `null`，`-0` → `null`。宿主对 tool result 做 lossless 快照，任一非法值会判整份非法，而写入此时已经落盘——所以兜底放在注册处而不是各工具里。
 - **主题标题的命名引导放在「写的那一刻」，不占注入预算。** 目录里每行只有 `project/<标题>`，标题写成一个名词（「Git」）就等于这一节在模型眼里不存在：它知道有这个主题，但判断不出什么时候该读。引导落在三处：`memory_append` 的 `section` 描述（随工具 schema 每轮可见，不计入 `coreBudget`）、面板新建小节表单的占位符与说明行（`editor.sectionPlaceholder` / `editor.sectionTitleHint`；日更文件不显示说明行——那里的标题是日志分组，不是目录项）、以及 `layer.copyPrompt`（模型出划分草案时照它命名）。**没有往 `compactRules` 加第 6 条**：英文规则块 657 / 700 只剩 43 码元，而 `fitText` 从尾部整行丢弃，加一行会被静默丢掉（`tests/render.test.mjs` 的英文 headroom 用例会先红）。真要进常驻规则，只有两条路——改写现有英文规则腾出空间，或把 `LAYERED_SHARES.rules` 从 17.5% 抬到 19%（目录 12.5%→11%），都不是纯文案改动，留给下一次预算调整。
-- 面板承接（`POST /workbuddy-memory/action` + `GET /state|/content|/revisions|/revision`）：`add`/`edit`/`remove`/`replace-section`/`replace-document`/`remove-section`/`restore`/`prune`。请求走宿主信任栅栏 `connection.requestRejection`（拿不到该服务时降级为本地 origin 检查），`/action` 还要求 `application/json`。
+- 面板承接（`POST /workbuddy-memory/action` + `GET /state|/content|/revisions|/revision`）：`add`/`edit`/`remove`/`replace-section`/`replace-document`/`remove-section`/`restore`/`prune`。请求原本走宿主信任栅栏 `connection.requestRejection`；该 API 自 DSH 0.2.2-rc.2 起已移除，0.3 下只剩宿主默认 `auth: 'required'` 与本地 origin 检查，且没有 owner Peer 校验（待修，见 §17.2）。`/action` 还要求 `application/json`。
 - 面板与工具共用同一个 `store` 实例，所以两条路径在同一把锁上排队；`ui.allowWriteActions` 是面板写操作的总开关，整份文件写（`replace-document` 与草案）只受 `readOnly` 与 `write.enabled` 约束，没有额外的功能开关。
 - 冲突出口只有三条（重载 / 保留草稿 / 查看磁盘差异），没有「覆盖」。恢复（`restore`）必须带当前 revision，且会先把当前文件备份一次，所以恢复本身也可撤销。
 
@@ -408,3 +408,25 @@ git tag -a v<version> -m "<标题>" && git push origin v<version>   # 触发 pub
 ```
 
 `npm publish` 成功后不要再用 `npm view` 验证：npm 有审核期，期间 CLI 查不到该版本，重试还会报 `E409 Cannot publish over previously staged version`——那是正常流程不是失败。
+
+## 17. DSH 0.3.0-rc.4 适配复查（2026-12-19）
+
+工作区已从 0.1.0 旧原型同步为 GitHub 真仓库（main `143f80c`，与 `origin/main` 一致；源码与 `v0.2.7` / `b377781` 相同，仅多出 `docs/2026-12-19-dsh-0.3-适配审查与优化建议.html`）。桌面 profile 安装 `dsh-workbuddy-memory@0.2.7`，运行宿主 `0.3.0-rc.4`。
+
+### 17.1 复查方式与结果
+
+- Cordis Inspect 确认 5 个模型工具仍在线（`memory_status` / `memory_read` / `memory_search` / `memory_append` / `memory_edit`），客户端 `sidebar.panellist`、`sidebar.right.pane.tab`、`plugins.bundle.config` 三个入口都 active。
+- 未认证 `GET /workbuddy-memory/state` 返回 401，宿主默认 `auth: 'required'` 生效。
+- 临时副本（`git archive HEAD`）用 `ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test`（Node 24.22.3）跑测试：494 条、492 通过、2 失败。把临时副本的 `node_modules/@deepseek-ai` 换成安装包内的 `0.3.0-rc.4` 包后同样是 492/494；用原锁的 `0.2.2-rc.2` 包也是 492/494，失败项相同。插件代码通过 0.3 的 `@deepseek-ai/dsh-tools` 导入与测试，未发现 0.3 API 破坏。
+- 两条失败与 0.3 无关，是仓库自己的环境/时间假设：
+  - `tests/tools.test.mjs:371` 的 prune 测试用真实时间 + `beforeDays: 30`，fixture 的 `2026-11-08.md` 在 2026-12-09 之后也超过 30 天（`tests/tools.test.mjs:31`），断言只期望 `2026-01-02`。CI 的 Ubuntu/Windows 矩阵和 `publish.yml` 的 `npm test` 都会撞。
+  - `tests/guard.test.mjs:223` 假设只有 Windows 大小写不敏感；macOS 默认 APFS 也不敏感，守卫正确拒绝但测试断言 `undefined`。CI 没有 macOS job。
+
+### 17.2 0.3 下仍未修的适配点
+
+- **路由鉴权（P0）**：`src/host/routes.js:62-76` 的 `trustRejection()` 仍调用 `connection.requestRejection`，该 API 自 0.2.2-rc.2 起已移除；`server.register`（`:645-648`）没有显式 `auth`，handler 不接收 `peer`，因此没有 owner 校验。未认证请求由宿主默认挡住（401），但任何已认证的非 owner Peer 仍可访问 `/state`、`/content`、`/revisions`，并可能 POST `/action` 写入。权威修复是 `auth: 'required'` + `peer?.principal?.kind === 'owner'` 检查（参考 DSH `dsh-host-open-in-app`）。
+- **兼容声明（P1）**：`package.json` 的 `engines.dsh` 仍为无上界 `>=0.2.0`，devDependency 仍为 `@deepseek-ai/dsh-tools@^0.2.2-rc.1`；CI 没有用 0.3 宿主包测试的 job，也还没有 macOS。决定支持范围后收紧 `engines.dsh`、补 0.3 测试与文档记录。
+- **展示元数据（P1）**：`locale/en.json`、`locale/zh.json` 仍无 `meta.title` / `meta.description`；0.3 插件页会回退到包名 + 英文 `description`。
+- **0.3 新特性候选（P2，未实现）**：工具原生展示卡片 + `presentationMeta` + 只读工具 `isConcurrencySafe`；`/memory` 斜杠命令（`ctx.commands`）；exec-host 先定边界（`host: 'independent'` 不能单独加，远程 cwd 会指错本机路径）；`settings.configure({ auto: false })` 低优先。
+
+完整审查（含四板块与证据）见 `docs/2026-12-19-dsh-0.3-适配审查与优化建议.html`。

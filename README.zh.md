@@ -55,7 +55,7 @@ MEMORY.md
 dsh plugin --profile web add dsh-workbuddy-memory
 ```
 
-要求 DSH `>= 0.2.0`。不要往 `cordis.patch.yml` 手写 `insert:`——配置卡写入的是按 id 合并的覆盖条目，两者并存会变成两条同 id 记录。
+要求 DSH `>= 0.2.0`。已在 DSH 0.3.0-rc.4 上实测可加载并运行（见实现笔记 §17）。不要往 `cordis.patch.yml` 手写 `insert:`——配置卡写入的是按 id 合并的覆盖条目，两者并存会变成两条同 id 记录。
 
 改插件本身：
 
@@ -145,7 +145,7 @@ node scripts/dev-install.mjs web   # 把 profile 链接到本仓库
 | `memory_status` 里的字符数 | 是本插件自己的贡献（UTF-16 码元），不是 token 数，也不是费用 |
 | 读记忆失败 | 降级为不注入，不会阻断对话 |
 
-只在 Windows 11 + Node 24 上验证过，Linux 与 Node 20 未验证。
+CI 在 Linux（Node 20 / 22 / 24）与 Windows（Node 24）上运行。2026-12-19 另在 macOS + Node 24.22.3 + DSH 0.3.0-rc.4 上复跑：494 条中 492 条通过；两条失败是测试自身的日期与大小写假设（见 `docs/implementation-notes.md` §17）。
 
 ## 开发
 

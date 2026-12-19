@@ -75,7 +75,7 @@ line. Nothing rewrites an old file on its own — the split is your decision.
 dsh plugin --profile web add dsh-workbuddy-memory
 ```
 
-Requires DSH `>= 0.2.0`. Do not hand-write an `insert:` block into
+Requires DSH `>= 0.2.0`. Verified to load and run on DSH 0.3.0-rc.4 (see §17 of the implementation notes). Do not hand-write an `insert:` block into
 `cordis.patch.yml` — the config card writes an id-targeted override, and both
 together become two records with the same id.
 
@@ -186,7 +186,7 @@ The panel explains these in your language; the model gets the same codes.
 | The character counts in `memory_status` | This plugin's own contribution in UTF-16 units, not a token count or a cost |
 | A read fails | Degrades to "inject nothing"; it never breaks a turn |
 
-Tested on Windows 11 with Node 24. Not verified on Linux or Node 20.
+CI runs on Linux (Node 20 / 22 / 24) and Windows (Node 24). On 2026-12-19 the suite was also re-run on macOS + Node 24.22.3 with DSH 0.3.0-rc.4: 492 of 494 tests passed; the two failures are test-side date and case assumptions (see §17 of the implementation notes).
 
 ## Development
 
