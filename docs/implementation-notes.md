@@ -435,7 +435,7 @@ git tag -a v<version> -m "<标题>" && git push origin v<version>   # 触发 pub
 
 ## 18. 修复与 DSH 0.3 新特性实现（2026-12-19）
 
-按用户逐项确认的范围实施：只改仓库代码/文档，不链接 desktop profile、不升版本号（仍为 0.2.7）、不改 CI 工作流、不做 `meta.detail` 预览图、不做 exec-host / schedule / `settings.configure`。
+按用户逐项确认的范围实施：只改仓库代码/文档，不升版本号（仍为 0.2.7）、不改 CI 工作流、不做 `meta.detail` 预览图、不做 exec-host / schedule / `settings.configure`。随后用户单独要求把 desktop profile 切到本地链接，见 §18.4。
 
 ### 18.1 P0：面板路由仅 owner 可访问
 
@@ -459,4 +459,11 @@ git tag -a v<version> -m "<标题>" && git push origin v<version>   # 触发 pub
   - 只读工具 `memory_status` / `memory_read` / `memory_search` 声明 `isConcurrencySafe: () => true`；写工具保持独占。
 - 新增 `src/commands.js`：通过 `ctx.inject(['commands'], …)` + `ctx.effect` 注册 `/memory` 命令，参数 `status`、`search <字面串>`（scope all，空格保留）、`read <目标> [小节]`；只读，返回直接 UI 文本，不产生模型消息。`command.memory.description` / `hint` / `usage` 中英文都有。
 - 测试：`tests/tools.test.mjs` 增加 presenter/meta/并发断言（含模型 render 不带隐藏字段）；`tests/commands.test.mjs` 覆盖 status、literal search（含空格、用户级记忆）、带空格小节名 read、错误用法与不写文件；`tests/index.test.mjs` 更新注入/注册断言，并覆盖没有 `commands` 服务的宿主。
-- 未做：CI job、版本号、live UI 验证（按用户选择只跑自动化测试）。profile 仍加载 npm 安装的 0.2.7，不包含本轮实现。
+- 未做：CI job、版本号、live UI 人工验证（按用户选择只跑自动化测试）。当时 profile 仍加载 npm 安装的 0.2.7；随后 §18.4 已改为本地链接。
+
+### 18.4 desktop profile 安装本地链接（2026-12-19 23:09）
+
+- 先备份 profile 的 `package.json`、`pnpm-lock.yaml`、`cordis.patch.yml`、`pnpm-workspace.yaml` 与 npm 版 `node_modules/dsh-workbuddy-memory` 到 `/tmp/wbm-desktop-profile-backup-20261219-230845`。
+- 用 `plugin_manager` 两步安装：`remove_bundle dsh-workbuddy-memory`（`application: applied`）→ `install_bundle /Users/jasery/git/dsh-workbuddy-memory`（`enabled: true`，`application: applied`，`version: 0.2.7`）。这是 Plugin Manager 的正式链接安装路径，无需手改 profile；HMR 下移除再安装即可生效，无需重启。
+- 结果：`~/.dsh/profiles/desktop/package.json` 的依赖为 `link:/Users/jasery/git/dsh-workbuddy-memory`；`node_modules/dsh-workbuddy-memory` 是指向 `../../../../git/dsh-workbuddy-memory` 的符号链接；`pnpm-lock.yaml` 的 specifier 也是该 link。`dsh.profile.bundles` 中该 bundle 被移到列表末尾（重装后 21 个 bundle 中索引 20），其余组合不变。`pnpm add` 提示 linked 包不会从目标 `node_modules` 解析 peer，这是 pnpm 的通用提示；DSH 的 runtime resolution 按安装包提供 `@deepseek-ai/cordis` / `@deepseek-ai/dsh-tools` 等 peer，`application: applied` 与插件工具/记忆注入仍在线。
+- 影响与后续：desktop profile 现在直接加载 `/Users/jasery/git/dsh-workbuddy-memory` 的代码，改源码后经重载/重组合生效；**移动或删除该 checkout 会破坏 desktop profile 的插件**。要回退可 `plugin_manager remove_bundle dsh-workbuddy-memory` 再 `install_bundle dsh-workbuddy-memory@0.2.7`（或恢复上面备份并重启）。未做人工桌面 UI 点击验证。
