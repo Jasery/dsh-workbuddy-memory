@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSH 0.3 适配审查 · dsh-workbuddy-memory · 2026-12-19</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --paper: #fffdf8;
+    --paper-2: #faf7ef;
+    --ink: #1c1b18;
+    --muted: #6d685d;
+    --faint: #958f82;
+    --line: #e4ded1;
+    --line-strong: #cfc7b6;
+    --amber: #a8550b;
+    --amber-bg: #fff3e2;
+    --teal: #0d6e67;
+    --teal-bg: #e7f5f2;
+    --red: #b4231b;
+    --red-bg: #fdecea;
+    --green: #1d7a3c;
+    --green-bg: #e9f6ec;
+    --blue: #2b5ba8;
+    --blue-bg: #ebf1fb;
+    --code-bg: #f0ece2;
+    --shadow: 0 1px 2px rgba(40, 32, 18, .05), 0 10px 30px rgba(40, 32, 18, .05);
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151412;
+      --paper: #1e1d1a;
+      --paper-2: #24221e;
+      --ink: #f2ede2;
+      --muted: #b3ac9d;
+      --faint: #888173;
+      --line: #35322b;
+      --line-strong: #4a463c;
+      --amber: #f2a654;
+      --amber-bg: #342716;
+      --teal: #6bd4c6;
+      --teal-bg: #15312e;
+      --red: #ff8378;
+      --red-bg: #361b19;
+      --green: #7bd394;
+      --green-bg: #173321;
+      --blue: #8cb6ff;
+      --blue-bg: #182640;
+      --code-bg: #2a2722;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 14px 40px rgba(0, 0, 0, .22);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    line-height: 1.72;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+  code, pre, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+  code {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: .08em .36em;
+    font-size: .9em;
+    overflow-wrap: anywhere;
+  }
+  pre {
+    margin: 0;
+    padding: 12px 14px;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.65;
+    white-space: pre;
+  }
+  a { color: var(--teal); text-underline-offset: 3px; }
+  a:hover { text-decoration-thickness: 2px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+  .top-rule {
+    height: 5px;
+    background: linear-gradient(90deg, var(--amber) 0 22%, var(--teal) 22% 46%, var(--ink) 46% 62%, var(--line-strong) 62% 100%);
+  }
+  header.hero { padding: 42px 0 26px; }
+  .eyebrow {
+    display: flex; justify-content: space-between; gap: 6px 16px; align-items: center; flex-wrap: wrap;
+    font-size: 11.5px; letter-spacing: .16em; font-weight: 700; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .eyebrow .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-right: 8px; vertical-align: 1px; }
+  h1 {
+    margin: 22px 0 10px;
+    font-size: clamp(30px, 4.5vw, 50px);
+    line-height: 1.16;
+    letter-spacing: -.02em;
+    font-weight: 800;
+  }
+  h1 em { font-style: normal; color: var(--amber); }
+  .lede { max-width: 760px; font-size: 17px; color: var(--muted); margin: 0 0 26px; }
+  .verdict-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .verdict {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+    padding: 15px 16px 14px; box-shadow: var(--shadow);
+  }
+  .verdict .k { display: block; font-size: 11.5px; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+  .verdict strong { display: block; font-size: 20px; letter-spacing: -.01em; margin: 4px 0 2px; }
+  .verdict small { display: block; color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .verdict.ok strong { color: var(--green); }
+  .verdict.warn strong { color: var(--amber); }
+  .verdict.bad strong { color: var(--red); }
+  .verdict.mark strong { color: var(--teal); }
+
+  nav.toc {
+    margin: 22px 0 8px; display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  nav.toc a {
+    text-decoration: none; color: var(--ink); background: var(--paper);
+    border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; font-size: 12.5px; font-weight: 600;
+  }
+  nav.toc a:hover { border-color: var(--ink); }
+
+  main { padding-bottom: 60px; }
+  section { margin-top: 44px; }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 16px; }
+  .sec-num { font-size: 12px; font-weight: 800; color: var(--amber); letter-spacing: .14em; }
+  h2 { font-size: clamp(22px, 2.6vw, 30px); line-height: 1.25; margin: 0; letter-spacing: -.015em; }
+  h3 { font-size: 18px; margin: 0; line-height: 1.4; letter-spacing: -.01em; }
+  h4 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: .1em; color: var(--muted); font-weight: 800; text-transform: uppercase; }
+  p { margin: 0 0 10px; }
+  ul { margin: 6px 0 10px; padding-left: 1.25em; }
+  li { margin: 3px 0; }
+  strong { font-weight: 700; }
+
+  .alert {
+    margin-top: 30px; background: var(--amber-bg); border: 1px solid color-mix(in srgb, var(--amber) 35%, var(--line));
+    border-left: 5px solid var(--amber); border-radius: 14px; padding: 18px 22px 16px;
+  }
+  .alert-tag { display: inline-block; font-size: 11px; letter-spacing: .12em; font-weight: 800; color: var(--amber); margin-bottom: 4px; }
+  .alert h2 { font-size: 21px; margin-bottom: 8px; }
+  .alert p:last-child { margin-bottom: 0; }
+
+  .card {
+    background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 22px 24px 22px; margin: 14px 0;
+  }
+  .card.flat { box-shadow: none; }
+  .finding-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; flex: none;
+    font-size: 11px; font-weight: 800; letter-spacing: .05em; border-radius: 999px; padding: 3px 9px; line-height: 1.5;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .pill.p0 { color: var(--red); background: var(--red-bg); border-color: color-mix(in srgb, var(--red) 26%, transparent); }
+  .pill.p1 { color: var(--amber); background: var(--amber-bg); border-color: color-mix(in srgb, var(--amber) 26%, transparent); }
+  .pill.p2 { color: var(--teal); background: var(--teal-bg); border-color: color-mix(in srgb, var(--teal) 26%, transparent); }
+  .pill.verify { color: var(--green); background: var(--green-bg); border-color: color-mix(in srgb, var(--green) 24%, transparent); font-weight: 700; letter-spacing: 0; }
+  .pill.skip { color: var(--muted); background: var(--paper-2); border-color: var(--line); font-weight: 700; letter-spacing: 0; }
+  .finding-head h3 { flex: 1 1 360px; }
+  .finding-sub { color: var(--muted); font-size: 13px; margin: -6px 0 14px; }
+
+  .four { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; }
+  .four > div { min-width: 0; }
+  .four h4::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); margin-right: 7px; vertical-align: 1px; }
+  .four > div:nth-child(3) h4::before { background: var(--blue); }
+  .four > div:nth-child(4) h4::before { background: var(--green); }
+  .four p, .four li { font-size: 13.5px; line-height: 1.72; }
+  .four p:last-child, .four ul:last-child { margin-bottom: 0; }
+  .refs { color: var(--muted); font-size: 12.5px; }
+  .refs code { font-size: 11.5px; }
+
+  .facts { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .facts th, .facts td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .facts th { font-size: 11.5px; letter-spacing: .07em; color: var(--muted); text-transform: uppercase; font-weight: 800; background: var(--paper-2); }
+  .facts tr:last-child td { border-bottom: 0; }
+  .facts td:first-child { font-weight: 700; width: 20%; }
+  .facts td:nth-child(2) { width: 34%; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+  .table-wrap .facts th:first-child, .table-wrap .facts td:first-child { padding-left: 16px; }
+  .table-wrap .facts th:last-child, .table-wrap .facts td:last-child { padding-right: 16px; }
+  .table-wrap .facts { min-width: 680px; }
+
+  .testbar { margin: 16px 0 4px; }
+  .testbar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .bar { height: 12px; border-radius: 999px; background: var(--red-bg); overflow: hidden; display: flex; border: 1px solid var(--line); }
+  .bar .pass { background: var(--green); height: 100%; width: 99.595%; }
+  .bar .fail { background: var(--red); height: 100%; width: .405%; min-width: 3px; }
+  .testbar-note { font-size: 12px; color: var(--muted); margin-top: 7px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .tile { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .tile h3 { font-size: 16px; margin-bottom: 6px; }
+  .tile p { font-size: 13.5px; color: var(--muted); margin-bottom: 0; }
+  .tile .tag { font-size: 11px; letter-spacing: .08em; font-weight: 800; color: var(--teal); display: block; margin-bottom: 6px; }
+
+  details.evidence { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); padding: 0; margin: 10px 0; overflow: hidden; }
+  details.evidence summary { cursor: pointer; padding: 12px 16px; font-weight: 700; font-size: 13.5px; list-style: none; display: flex; align-items: center; gap: 8px; }
+  details.evidence summary::-webkit-details-marker { display: none; }
+  details.evidence summary::before { content: "+"; font-family: ui-monospace, monospace; color: var(--amber); font-weight: 800; width: 12px; }
+  details.evidence[open] summary::before { content: "−"; }
+  details.evidence .body { padding: 0 16px 14px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px; }
+  details.evidence .body p { color: var(--muted); }
+
+  ol.road { list-style: none; padding: 0; margin: 0; counter-reset: phase; display: grid; gap: 12px; }
+  ol.road > li { counter-increment: phase; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 16px 58px; position: relative; box-shadow: var(--shadow); }
+  ol.road > li::before { content: "0" counter(phase); position: absolute; left: 18px; top: 17px; font-size: 13px; font-weight: 800; color: var(--amber); letter-spacing: .06em; }
+  ol.road h3 { margin-bottom: 4px; }
+  ol.road p { font-size: 13.5px; color: var(--muted); margin: 0 0 6px; }
+  ol.road ul { margin: 4px 0 0; font-size: 13.5px; }
+
+  .callout-small { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+  .strike { text-decoration: line-through; color: var(--faint); }
+
+  footer { border-top: 1px solid var(--line); margin-top: 48px; padding: 22px 0 44px; color: var(--muted); font-size: 12.5px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+  .path { overflow-wrap: anywhere; }
+  .nowrap { white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+  .mt0 { margin-top: 0; }
+  .mb0 { margin-bottom: 0; }
+
+  @media (max-width: 860px) {
+    .verdict-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .four { grid-template-columns: 1fr; }
+    .grid2 { grid-template-columns: 1fr; }
+    .wrap { padding: 0 18px; }
+    header.hero { padding-top: 30px; }
+    .eyebrow { font-size: 10.5px; }
+  }
+  @media (max-width: 520px) {
+    .verdict-row { grid-template-columns: 1fr; }
+    .card { padding: 18px 16px; }
+    .alert { padding: 16px 16px 14px; }
+    .eyebrow { letter-spacing: .1em; }
+    .sec-head { flex-wrap: wrap; gap: 4px 12px; }
+    .lede, .alert p, .card p, .card li { overflow-wrap: anywhere; }
+  }
+  @media print {
+    :root { --bg: #fff; --paper: #fff; --shadow: none; }
+    nav.toc { display: none; }
+    .card, .tile, .table-wrap, ol.road > li { break-inside: avoid; box-shadow: none; }
+    body { font-size: 11pt; }
+  }
+</style>
+</head>
+<body>
+<div class="top-rule"></div>
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow"><span><span class="dot"></span>DSH PLUGIN AUDIT</span><span>2026-12-19 · Asia/Shanghai</span></div>
+    <h1>DSH 0.3 适配审查<br><em>dsh-workbuddy-memory</em></h1>
+    <p class="lede">从 0.2.7 到 0.3.0-rc.4：运行时还活着，但认证栅栏、测试与兼容性声明已经落后；原生工具卡片、<code>/memory</code> 命令和本地化元数据是 0.3 里最值得加的三样东西。</p>
+    <div class="verdict-row">
+      <div class="verdict ok"><span class="k">运行态</span><strong>插件在线</strong><small>0.2.7 · 5 个模型工具 · 3 个客户端入口 active</small></div>
+      <div class="verdict warn"><span class="k">测试</span><strong>492 / 494</strong><small>2 条失败与 0.3 无关：日期炸弹 + macOS 大小写假设</small></div>
+      <div class="verdict bad"><span class="k">必须先看</span><strong>2 个 P0</strong><small>工作区不是发布版；面板路由仍调用已移除的认证 API</small></div>
+      <div class="verdict mark"><span class="k">最适合加</span><strong>3 个新特性</strong><small>原生工具卡片与并发 · <code>/memory</code> 命令 · locale meta</small></div>
+    </div>
+    <nav class="toc" aria-label="目录">
+      <a href="#drift">01 对象校准</a>
+      <a href="#evidence">02 实测记录</a>
+      <a href="#findings">03 问题与修复</a>
+      <a href="#features">04 适合加的新特性</a>
+      <a href="#triage">05 0.3 能力取舍</a>
+      <a href="#roadmap">06 建议顺序</a>
+      <a href="#repro">07 复现与证据</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="alert" id="drift">
+      <span class="alert-tag">先校准审查对象</span>
+      <h2>你打开的目录，不是已发布的那个项目</h2>
+      <p>当前工作区 <code>/Users/jasery/git/dsh-workbuddy-memory</code> 只有一个 <code>58cebab init</code>（2026-11-05）：<code>plugin/package.json</code> 版本 <strong>0.1.0</strong>，745 行只读原型，<code>git remote -v</code> 为空。桌面 profile 实际加载的是 npm 包 <strong>dsh-workbuddy-memory@0.2.7</strong>，线上源码在 GitHub <code>Jasery/dsh-workbuddy-memory</code> 的 main（最新提交 <code>b377781</code>，2026-11-24），已有 <code>src/</code> 写入链、分层注入、面板、测试与 CI。</p>
+      <p>因此：本报告的全部审查基于 <strong>0.2.7</strong>；在这个旧目录里改任何东西都不会影响正在运行的插件。开工前请先把当前目录归档或换成 GitHub 仓库的干净副本（下文 P0-A）。</p>
+    </div>
+
+    <section id="evidence">
+      <div class="sec-head"><span class="sec-num">02 / EVIDENCE</span><h2>实测记录：0.3.0-rc.4 上哪些真的成立</h2></div>
+      <div class="table-wrap">
+        <table class="facts">
+          <thead><tr><th>检查项</th><th>结果</th><th>怎么得到的</th></tr></thead>
+          <tbody>
+            <tr><td>运行中的 DSH</td><td><strong>0.3.0-rc.4</strong></td><td><code>Runtime.getVersion</code> 与应用 <code>Info.plist</code> 一致</td></tr>
+            <tr><td>profile 内的包</td><td><strong>dsh-workbuddy-memory@0.2.7</strong> · enabled</td><td><code>plugin_manager list_bundles</code>；<code>~/.dsh/profiles/desktop/package.json</code></td></tr>
+            <tr><td>模型工具</td><td><strong>5 个全部可用</strong></td><td><code>cordis_inspect</code> Host · <code>Tool.listTools</code>：<code>memory_status</code>、<code>memory_read</code>、<code>memory_search</code>、<code>memory_append</code>、<code>memory_edit</code></td></tr>
+            <tr><td>客户端界面</td><td><strong>3 个入口 active</strong></td><td><code>cordis_inspect</code> Client · <code>Slots.listSubTree</code>：<code>sidebar.panellist</code>、<code>sidebar.right.pane.tab</code>、<code>plugins.bundle.config</code> 都看到 <code>dsh-workbuddy-memory</code> occupant</td></tr>
+            <tr><td>面板 HTTP 路由</td><td><strong>401 without browser auth</strong></td><td><code>curl http://127.0.0.1:59042/workbuddy-memory/state</code> → 401，宿主默认 <code>auth:'required'</code> 生效</td></tr>
+            <tr><td>单测 · 0.3 工具包</td><td><strong>492 pass / 2 fail</strong></td><td>临时副本；宿主自带的 0.3.0-rc.4 <code>@deepseek-ai/*</code> 包；Node 24.22.3（Electron as Node）</td></tr>
+            <tr><td>单测 · 0.2 基线</td><td><strong>492 pass / 2 fail</strong></td><td>同一副本改用原 <code>package-lock.json</code> 的 <code>dsh-tools@0.2.2-rc.2</code>；失败项完全相同</td></tr>
+            <tr><td>当前工作区</td><td><strong>0.1.0 原型 · 无 remote</strong></td><td><code>git log --oneline</code> 只有 <code>58cebab init</code>；<code>plugin/package.json</code> → 0.1.0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card flat" style="margin-top:14px">
+        <div class="testbar">
+          <div class="testbar-label"><span>plugin test suite against DSH 0.3.0-rc.4 packages</span><strong>492 / 494 pass（99.6%）</strong></div>
+          <div class="bar" role="img" aria-label="492 passed, 2 failed out of 494 tests"><span class="pass"></span><span class="fail"></span></div>
+          <div class="testbar-note">两条失败在 0.2.2 基线上同样出现 → 不是 0.3 回归，而是仓库里本来就存在的时间依赖与 macOS 假设。详见 P1-C。</div>
+        </div>
+        <p class="small muted mb0">边界：这是插件自带测试（用 0.3 的 <code>@deepseek-ai/dsh-tools</code> 与相关包），不是完整的 0.3 宿主启动 / 桌面 UI 点击回归；运行态检查是只读观察，没有改动 profile 或插件代码。</p>
+      </div>
+    </section>
+
+    <section id="findings">
+      <div class="sec-head"><span class="sec-num">03 / FINDINGS</span><h2>问题与修复</h2></div>
+      <p class="muted">按「问题的描述 → 影响的范围 → 相关代码 → 修复方案」组织；P0 建议先确认再做，P1 进下一个迭代。</p>
+
+      <article class="card">
+        <div class="finding-head">
+          <span class="pill p0">P0 · A</span>
+          <h3>当前工作区是 0.1.0 旧原型，不是已安装 / 已发布的 0.2.7</h3>
+          <span class="pill verify">已验证</span>
+        </div>
+        <div class="four">
+          <div><h4>问题的描述</h4><p>工作区只有一个 <code>58cebab init</code>（2026-11-05），<code>plugin/package.json</code> 是 0.1.0，<code>plugin/index.js</code> 745 行只读代码，<code>git remote -v</code> 为空。桌面 profile 与 npm latest 都是 0.2.7；GitHub main 最新提交 <code>b377781</code>（2026-11-24）。0.2.7 的目录结构（<code>src/</code>、测试、CI、面板）与本目录完全不同。</p></div>
+          <div><h4>影响的范围</h4><p>在本目录做的任何修复都不会生效于当前 profile；拿它当审查对象会得出错误结论；之后改动会与真实仓库分叉。连「现在装的是哪份代码」都会持续混淆。</p></div>
+          <div><h4>相关代码</h4><p class="refs"><code>~/git/dsh-workbuddy-memory/plugin/package.json</code>（0.1.0）<br><code>~/.dsh/profiles/desktop/package.json</code>（<code>dsh-workbuddy-memory: 0.2.7</code>）<br><code>~/.dsh/profiles/desktop/node_modules/dsh-workbuddy-memory/package.json</code>（0.2.7）<br>GitHub <code>Jasery/dsh-workbuddy-memory</code> main @ <code>b377781</code></p></div>
+          <div><h4>修复方案</h4><p>确认唯一真源。若继续 0.2.7：先把旧原型目录改名归档，或新建分支保留，然后 clone GitHub 仓库到 <code>~/git/dsh-workbuddy-memory</code> 并恢复 <code>origin</code> 远端；之后所有修复都在 0.2.7 仓库做。本次未改动任何文件。</p></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="finding-head">
+          <span class="pill p0">P0 · B</span>
+          <h3>面板路由的认证栅栏调用已被移除的 API，且没有 owner Peer 校验</h3>
+          <span class="pill verify">已验证</span>
+        </div>
+        <div class="finding-sub">DSH 自 <strong>0.2.2-rc.2</strong> 起移除了 <code>connection.requestRejection</code>；0.3.0-rc.4 运行时的 connection 服务里已无此方法。</div>
+        <div class="four">
+          <div><h4>问题的描述</h4><p><code>trustRejection()</code> 查找 <code>connection.requestRejection</code>；找不到就静默返回 <code>undefined</code>。路由注册没写 <code>auth</code>（靠宿主默认 <code>required</code> 拒绝未认证请求，实测 401），handler 也不接收第三个 <code>peer</code> 参数，因此不校验 <code>peer.principal.kind === 'owner'</code>。旧的注释和实现笔记仍把它描述为「宿主信任栅栏」。</p></div>
+          <div><h4>影响的范围</h4><p>未认证访问被宿主挡住，但<strong>任何已认证的非 owner Peer</strong>（如远程配对设备）仍可 GET <code>/workbuddy-memory/state</code>、<code>/content</code>、<code>/revisions</code> 读取全部记忆，并可在未只读、<code>ui.allowWriteActions</code> 开启时 POST <code>/action</code> 改写记忆。DSH 升级指南明确要求直接管理类 handler 要求 owner Peer。</p></div>
+          <div><h4>相关代码</h4><p class="refs"><code>src/host/routes.js:62-76</code> <code>trustRejection</code><br><code>src/host/routes.js:645-648</code> <code>server.register</code> / handler<br><code>src/host/routes.js:657-673</code> <code>/action</code> 分支<br>DSH <code>dsh-host-webserver/src/index.ts:122-124, 784-791</code><br>参考实现 <code>dsh-host-open-in-app/src/index.ts:173-185</code>（<code>peer?.principal.kind !== 'owner'</code> → 403）</p></div>
+          <div><h4>修复方案</h4><p>① 注册路由显式写 <code>auth: 'required'</code>；② handler 改为 <code>(req, res, peer)</code>，入口校验 <code>peer?.principal?.kind === 'owner'</code>，不是 owner 就 403；③ 删除/替换 <code>trustRejection</code> 旧路径与过时注释，保留 <code>sameOrigin</code> 作附加防线；④ 写路由必须 owner，只读路由若要放宽需单独白名单；⑤ 补 peer 缺失 / 非 owner / owner 三种测试，并更新实现笔记 §15.7。</p></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="finding-head">
+          <span class="pill p1">P1 · C</span>
+          <h3>测试今天一跑就红：日期炸弹 + macOS 大小写假设（CI 现有矩阵会撞第一个）</h3>
+          <span class="pill verify">已验证</span>
+        </div>
+        <div class="four">
+          <div><h4>问题的描述</h4><p>① <code>tests/tools.test.mjs:371</code> 的 prune 测试用真实时间 + <code>beforeDays: 30</code>，fixture 第 31 行写死 <code>2026-11-08.md</code>；到 2026-12-09 之后它已超过 30 天，候选多出 <code>2026-11-08</code>，而断言只期望 <code>['2026-01-02']</code>。② <code>tests/guard.test.mjs:223-235</code> 假设只有 Windows 大小写不敏感；macOS 默认 APFS 同样不敏感，<code>.WORKBUDDY</code> 解析到 <code>.workbuddy</code>，守卫正确拒绝，但测试在非 win32 断言 <code>undefined</code>。</p></div>
+          <div><h4>影响的范围</h4><p>CI（Ubuntu Node 20/22/24、Windows Node 24）都会撞第一个日期炸弹；<code>publish.yml</code> 里发布前也跑 <code>npm test</code>，从 12 月上旬起会阻塞发版。第二个只在 macOS 本地出现，CI 没有 macOS runner 所以看不到。两个失败在 0.2.2 基线上同样存在，别误判成 0.3 破坏。</p></div>
+          <div><h4>相关代码</h4><p class="refs"><code>tests/tools.test.mjs:31</code>（写死日期 fixture）<br><code>tests/tools.test.mjs:371-381</code><br><code>tests/guard.test.mjs:223-235</code><br><code>.github/workflows/ci.yml:28-36</code><br><code>package.json</code> → <code>"test": "node --test"</code></p></div>
+          <div><h4>修复方案</h4><p>测试不依赖真实时钟：给 prune 测试注入固定 <code>now</code>（store 或 <code>ageInDays</code> 留出测试缝），或把 fixture 改为相对今天生成的动态日期；最好把所有写死日期都改成相对日期。guard 测试按实际文件系统是否大小写敏感决定期望（darwin 跳过或另写等价断言），并在 CI 增加 macOS Node 24 job。修完先本地跑 494 条。</p></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="finding-head">
+          <span class="pill p1">P1 · D</span>
+          <h3>兼容性声明没有上界，CI 没有一条用 0.3 宿主包验证</h3>
+          <span class="pill verify">源码核对</span>
+        </div>
+        <div class="four">
+          <div><h4>问题的描述</h4><p><code>engines.dsh</code> 是无限上界 <code>&gt;=0.2.0</code>；devDependency 仍是 <code>@deepseek-ai/dsh-tools@^0.2.2-rc.1</code>；CI 只跑 Node 20/22/24 × Ubuntu/Windows，不安装任何 DSH 宿主包。0.3.0-rc.4 上实际 492/494 通过，但仓库没有记录，也没有在 DSH 升级时自动发现回归的机制。</p></div>
+          <div><h4>影响的范围</h4><p>下一次 DSH 破坏性升级可能让声明仍「兼容」但运行失败；README 的「已验证」停在 0.2.x，与正在跑的 0.3.0-rc.4 脱节；无法据此决定是否继续支持 0.2。</p></div>
+          <div><h4>相关代码</h4><p class="refs"><code>package.json:35-37</code>（engines.dsh）<br><code>package.json:73</code>（devDependencies）<br><code>.github/workflows/ci.yml:28-50</code><br><code>docs/implementation-notes.md</code> §15.10（只声明 Windows 11 + Node 24 实测）</p></div>
+          <div><h4>修复方案</h4><p>先定支持范围：若要断掉 0.2，改为例如 <code>&gt;=0.3.0-rc.4 &lt;0.4.0</code>；若保留 0.2，写成 <code>&gt;=0.2.0 &lt;0.4.0</code>（具体范围需你确认，不主动改版本号）。把测试依赖和 CI 的一格对着 0.3.0-rc.4/正式版跑；README 与实现笔记补一行 0.3 验证结论。</p></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="finding-head">
+          <span class="pill p1">P1 · E</span>
+          <h3>插件页本地化元数据缺失：中文界面显示英文包描述</h3>
+          <span class="pill verify">源码核对</span>
+        </div>
+        <div class="four">
+          <div><h4>问题的描述</h4><p><code>locale/en.json</code>、<code>locale/zh.json</code> 没有 <code>meta.title</code> / <code>meta.description</code>，<code>package.json</code> 也没有 <code>meta</code>。0.3 的插件页 / 设置页从导出的 locale JSON 读标题与说明；缺失时回退到包名与英文 <code>description</code>。也没有可选的 <code>meta.detail</code> 预览文档。</p></div>
+          <div><h4>影响的范围</h4><p>纯展示层，不影响功能。但 0.3 插件详情页是用户第一次认识插件的地方：中文名称/说明缺失会降低可读性与完成度，也浪费了新的详情页能力。</p></div>
+          <div><h4>相关代码</h4><p class="refs"><code>locale/en.json:1-2</code>（第一项是 <code>section.project</code>，无 <code>meta</code>）<br><code>locale/zh.json</code> 同样无 <code>meta</code><br><code>package.json:12-18</code>（只有 <code>description</code> / homepage）<br>安装版 <code>dsh-doc</code> 参考 <code>host-plugin.md</code>「Display metadata, detail document, and icon」</p></div>
+          <div><h4>修复方案</h4><p>在 en/zh locale JSON 顶部各加 <code>meta.title</code> 与 <code>meta.description</code>：描述写清读写范围、系统提示注入/工具、面板入口、只读开关；<code>files</code> 已包含 <code>locale/*.json</code>，无需改打包清单。图标已就绪。预览图（<code>meta.detail</code> + 640×300 SVG）是可选视觉素材，按你的习惯先问你要不要做、是否有素材。</p></div>
+        </div>
+      </article>
+    </section>
+
+    <section id="features">
+      <div class="sec-head"><span class="sec-num">04 / NEW IN 0.3</span><h2>适合加进去的新特性</h2></div>
+      <p class="muted">只列与「记忆」直接相关、并且 0.3.0-rc.4 有真实接口可以落地的。每一项都是增量，不改现有工具协议。</p>
+
+      <article class="card">
+        <div class="finding-head">
+          <span class="pill p2">P2 · F</span>
+          <h3>把工具接进 0.3 原生卡片、并发调度与展示元数据</h3>
+          <span class="pill verify">接口已核对</span>
+        </div>
+        <div class="four">
+          <div><h4>现状</h4><p>5 个工具都只声明 <code>output.schema</code> 与 JSON 文本 render；没有 <code>presentCall</code> / <code>presentResult</code> / <code>presentationMeta</code> / <code>isConcurrencySafe</code>。聊天区只能显示通用卡片。</p></div>
+          <div><h4>价值</h4><p><code>memory_search</code> 可以渲染成按文件分组的命中卡片；<code>memory_read</code> 成带行号的读取窗口；<code>memory_append</code> / <code>memory_edit</code> 成 diff。只读工具声明并发安全后可与其它只读调用并行，不再互相挡道。模型可见内容与 token 不变，只影响宿主展示/调度。</p></div>
+          <div><h4>相关接口与代码</h4><p class="refs"><code>src/tools/read.js:106-110</code>、<code>src/tools/search.js:16-25</code>、<code>src/tools/status.js:23-30</code>、<code>src/tools/write.js:14-25, 53-64</code><br>DSH 0.3 <code>ToolDefinition</code>：<code>isConcurrencySafe</code>、<code>presentCall</code>、<code>presentResult</code>，以及 output 的 <code>presentationMeta</code>（<code>dsh-tools/src/schema.ts:483-549</code>，<code>docs/subsystems/tools.md</code>）</p></div>
+          <div><h4>建议方案</h4><p>先给 <code>memory_status</code> / <code>memory_read</code> / <code>memory_search</code> 加 <code>isConcurrencySafe: () =&gt; true</code>；写工具保持独占（锁 + revision 不变）。在 output 里加 <code>presentationMeta</code>（结构化 hits、offset、行数），<code>presentResult</code> 返回 <code>card:'search' | 'read' | 'diff'</code>；<code>presentCall</code> 用 <code>locations</code> 标出目标文件。补测试，并在 Web 明暗主题下实际看一遍。此项纯增量，风险低。</p></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="finding-head">
+          <span class="pill p2">P2 · G</span>
+          <h3><code>/memory</code> 斜杠命令：不经过模型的本地查询入口</h3>
+          <span class="pill verify">接口已核对</span>
+        </div>
+        <div class="four">
+          <div><h4>现状</h4><p>目前只能点面板，或让模型发一次 tool call 才能看状态 / 搜索。DSH 0.3 的 commands 注册表允许插件注册面向人的命令，命令适配器直接执行，不产生模型消息。</p></div>
+          <div><h4>价值</h4><p>直接输入 <code>/memory status</code>、<code>/memory search 关键词</code>、<code>/memory read project-memory 常驻记忆</code>，结果只展示给人看，不进模型上下文。查「为什么没注入」「写没写进去」很顺手，也更容易在命令面板里被发现。</p></div>
+          <div><h4>相关接口与代码</h4><p class="refs">安装版 <code>docs/subsystems/commands.md</code>：<code>CommandDefinition</code>（name / description / input / handler）与 <code>CommandResult {kind:'success'|'error', text}</code><br><code>src/tools/status.js</code> 的 <code>describeBrief</code>、<code>src/tools/search.js</code> 可抽共享函数<br><code>src/index.js</code> <code>apply()</code> 内 <code>ctx.inject(['commands'], …)</code></p></div>
+          <div><h4>建议方案</h4><p>P2 体验项。注册 <code>name:'memory'</code> 的命令，<code>input.hint</code> 写 <code>status | search &lt;literal&gt; | read &lt;target&gt; [section]</code>；handler 用同一 store / probe，返回文本结果。先只做只读子命令，写入仍走面板或模型工具；命令描述做 i18n；文档与面板加一句提示。</p></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="finding-head">
+          <span class="pill p2">P2 · H</span>
+          <h3>执行主机（exec-host）：先定边界，再谈支持</h3>
+          <span class="pill verify">需产品决策</span>
+        </div>
+        <div class="four">
+          <div><h4>现状</h4><p>DSH 0.3 新建会话可选远程 SSH 执行主机。工具的 <code>host</code> 字段省略时只在本地主机运行；发往其他主机的调用会在策略前以 <code>HOST_UNSUPPORTED</code> 失败。插件读的是本机 WorkBuddy 目录，而远程会话的 cwd 是远端路径。</p></div>
+          <div><h4>价值 / 风险</h4><p>当前 profile 未启用 exec-host bundle，此问题今天不发作。一旦启用：5 个记忆工具会全部不可用；如果草率改成 <code>host:'independent'</code>，<code>resolveCwd</code> 拿到的远端 cwd 会被当成本机路径，项目记忆指向错误位置，甚至在本机写出一个同名路径。</p></div>
+          <div><h4>相关接口与代码</h4><p class="refs"><code>src/tools/*.js</code> <code>defineTool</code>（无 <code>host</code> 声明）<br><code>src/inject.js</code> <code>resolveCwd</code>、<code>src/env.js</code> <code>probeEnvironment</code><br>DSH <code>docs/subsystems/tools.md</code> · <code>ToolDefinition.host</code>（<code>'bound' | 'explicit' | 'independent'</code>）</p></div>
+          <div><h4>建议方案</h4><p>先回答：远程会话是否应该读<strong>本机</strong> WorkBuddy 记忆？若应该：声明 <code>host:'independent'</code>，并把 cwd 解析限定为本机会话 / 最近本地工作区；远程会话只注入用户级记忆、不碰项目路径。若不应该：保持默认，并在 README 写明远程执行主机下 <code>memory_*</code> 不可用。别只加一个字段了事。</p></div>
+        </div>
+      </article>
+
+      <div class="grid2" style="margin-top:14px">
+        <div class="tile"><span class="tag">可选 · 第二梯队</span><h3>记忆维护提醒（schedule）</h3><p>README 已有「超过 30 天先蒸馏再归档」的规则，但完全靠人记。DSH 0.3 的 schedule 服务可以把「月度记忆蒸馏」做成由用户点击创建的可选任务，默认不启用；不要把自动改写设为默认。</p></div>
+        <div class="tile"><span class="tag">小加固 · 低优先</span><h3><code>settings.configure({ auto:false })</code></h3><p>0.3 的 settings 表单默认 <code>autoGenerate</code>，当前还没有官方客户端使用；插件已有自定义配置卡。按 <code>dsh-settings</code> README，可在可选 <code>settings</code> 子上下文里声明「本插件自带页面」作为未来防护。</p></div>
+      </div>
+    </section>
+
+    <section id="triage">
+      <div class="sec-head"><span class="sec-num">05 / TRIAGE</span><h2>0.3 能力取舍：加什么，不加什么</h2></div>
+      <div class="table-wrap">
+        <table class="facts">
+          <thead><tr><th>0.3 能力</th><th>决定</th><th>理由</th></tr></thead>
+          <tbody>
+            <tr><td>locale <code>meta</code> + 插件详情页</td><td><span class="pill p1">适合 · P1</span></td><td>成本低、直接改善插件页；预览图按你的素材习惯另行确认。</td></tr>
+            <tr><td>工具卡片 / <code>presentationMeta</code> / 并发安全</td><td><span class="pill p2">适合 · P2</span></td><td>纯增量，提升聊天区可读性与调度效率，不改模型协议。</td></tr>
+            <tr><td>Human commands（<code>/memory</code>）</td><td><span class="pill p2">适合 · P2</span></td><td>高频查询不经模型、不进上下文；复用现有 status/search 逻辑即可。</td></tr>
+            <tr><td>exec-host 工具归属</td><td><span class="pill p1">观察 · 先定边界</span></td><td>今天未启用；做错方向比不做更糟，必须先决定远程会话读不读本机记忆。</td></tr>
+            <tr><td><code>settings.configure({auto:false})</code></td><td><span class="pill p2">低优先</span></td><td>防未来 schema 自动表单与自定义卡重复；当前无实际影响。</td></tr>
+            <tr><td><code>systemPrompt.context({required:true})</code> / <code>suppressRuntimeContext</code></td><td><span class="pill skip">不替换</span></td><td>现有用的是 <code>section()</code>，属于指令文本；0.2.7 已设置 <code>interpolate:false</code>，0.3 的累积更新 / 压缩重建语义对 section 正常。运行时 context 更适合沙箱、目录等操作事实。</td></tr>
+            <tr><td><code>agent.inject()</code> / Agent Teams / subagent</td><td><span class="pill skip">暂不需要</span></td><td>现有 section 已满足注入需求；如果以后大量子代理导致常驻记忆重复占上下文，再按 scope 实测并限制，目前没有证据表明是问题。</td></tr>
+            <tr><td>Session Query / 会话检索 bundle</td><td><span class="pill skip">不集成</span></td><td>那是 DSH 会话语料，与 WorkBuddy 记忆文件是两套数据；混在一起只会增加模型选择成本。</td></tr>
+            <tr><td><code>ctx.storage</code> / 持久化服务迁移回执</td><td><span class="pill skip">不迁移</span></td><td>现有锁 / 回执 / 备份链是核心资产，且落盘结构已自洽；迁移收益不明确。</td></tr>
+            <tr><td>把批量工具加回模型目录</td><td><span class="pill skip">不加回</span></td><td>0.2.0 起刻意移除，整节重写 / 恢复 / 归档由人在面板看 diff 操作；保持。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="roadmap">
+      <div class="sec-head"><span class="sec-num">06 / ROADMAP</span><h2>建议顺序（每步都可单独停下来确认）</h2></div>
+      <ol class="road">
+        <li>
+          <h3>阶段 0 · 先让代码与测试回到真实状态</h3>
+          <p>不动插件功能，先把地基对齐。</p>
+          <ul>
+            <li>确认真源并同步 0.2.7 仓库到工作区（P0-A）；</li>
+            <li>给面板路由加 owner Peer 校验并替换掉 <code>requestRejection</code>（P0-B）；</li>
+            <li>修两条测试的环境 / 时间依赖，本地跑全量（P1-C）；</li>
+            <li>跑 CI，确认恢复绿色。</li>
+          </ul>
+        </li>
+        <li>
+          <h3>阶段 1 · 兼容性交代清楚</h3>
+          <p>让「支持 0.3」成为仓库里可复验的事实，而不是口头结论。</p>
+          <ul>
+            <li>确定支持范围并改 <code>engines.dsh</code> / 测试依赖 / CI 矩阵（P1-D，版本号变更需单独确认）；</li>
+            <li>补中英文 <code>meta.title</code> / <code>meta.description</code>（P1-E）；</li>
+            <li>README、实现笔记补 0.3 实测记录，删除或更正 <code>requestRejection</code> 的旧描述。</li>
+          </ul>
+        </li>
+        <li>
+          <h3>阶段 2 · 新特性（按价值排序）</h3>
+          <p>都是增量，可逐项评审后再开。</p>
+          <ul>
+            <li>工具原生卡片 + <code>presentationMeta</code> + 只读工具并发声明（P2-F）；</li>
+            <li><code>/memory</code> 斜杠命令（P2-G）；</li>
+            <li>exec-host 边界与实现（P2-H，先决策）；</li>
+            <li>其余（维护提醒、<code>settings.configure</code>）按需要再排。</li>
+          </ul>
+        </li>
+      </ol>
+      <p class="callout-small">建议从阶段 0 开始做；P0-B 与 P1-C 互相独立，可并行。需要你确认三件事：是否授权我同步/改造仓库、是否把版本兼容范围收紧到 0.3、以及预览图是否要做。</p>
+    </section>
+
+    <section id="repro">
+      <div class="sec-head"><span class="sec-num">07 / REPRODUCE</span><h2>复现与证据</h2></div>
+
+      <details class="evidence">
+        <summary>怎么得到 492 / 494 这个结果</summary>
+        <div class="body">
+<p>在 <code>/tmp</code> 的临时克隆里安装依赖，用当前运行的 Electron Node（v24.22.3）执行测试；为了模拟宿主版本，把安装包里的 <code>@deepseek-ai/*</code> 包复制到临时 <code>node_modules</code>，没有改应用本体。</p>
+<pre>git clone https://github.com/Jasery/dsh-workbuddy-memory /tmp/dsh-wbm-upstream
+cp -R /tmp/dsh-wbm-upstream /tmp/dsh-wbm-test03
+cd /tmp/dsh-wbm-test03
+npm ci --ignore-scripts
+# 将临时副本的 node_modules/@deepseek-ai 换成从
+# /Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai
+# 读出的 0.3.0-rc.4 包（手工递归 readFileSync/writeFileSync，避免 asar 对 cpSync 的限制）
+ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" --test
+# ℹ tests 494 / pass 492 / fail 2
+
+# 对照：原锁的 0.2.2-rc.2 包同样 492/494、同一对失败
+</pre>
+<p>两条失败：<code>tests/tools.test.mjs:371</code>（prune 候选多了 2026-11-08）与 <code>tests/guard.test.mjs:223</code>（macOS 大小写不敏感）。</p>
+        </div>
+      </details>
+
+      <details class="evidence">
+        <summary>关键文件与行号索引</summary>
+        <div class="body">
+<ul class="refs">
+<li>审查对象：GitHub <code>Jasery/dsh-workbuddy-memory</code> · main <code>b377781</code> · <code>package.json</code> 0.2.7（npm latest）</li>
+<li>当前运行：<code>Runtime.getVersion</code> = 0.3.0-rc.4；profile <code>~/.dsh/profiles/desktop</code>；安装 <code>dsh-workbuddy-memory@0.2.7</code></li>
+<li>插件路由：<code>src/host/routes.js:62-76</code>（<code>trustRejection</code>），<code>:645-648</code>（register/handler），<code>:657-673</code>（<code>/action</code>）</li>
+<li>错误 auth 语义：DSH <code>docs/upgrade-guide/v0.2.2-rc.2/connection-page-peer/guide.zh.md</code>；<code>dsh-host-webserver/src/index.ts:122-124, 784-791</code>；owner 检查参考 <code>dsh-host-open-in-app/src/index.ts:173-185</code></li>
+<li>测试：<code>tests/tools.test.mjs:31, 371-381</code>；<code>tests/guard.test.mjs:223-235</code>；<code>.github/workflows/ci.yml:28-36</code></li>
+<li>依赖与声明：<code>package.json:35-37, 73</code>；<code>docs/implementation-notes.md</code> §15.10</li>
+<li>展示：<code>locale/en.json</code>、<code>locale/zh.json</code> 文件开头；<code>package.json:12-18</code></li>
+<li>工具：<code>src/tools/read.js:106-110</code>、<code>search.js:16-25</code>、<code>status.js:23-30</code>、<code>write.js:14-25, 53-64</code></li>
+<li>DSH 工具新能力：<code>dsh-tools/src/schema.ts:483-549</code>；<code>docs/subsystems/tools.md</code> 的 ToolDefinition 与 presentation vocabulary</li>
+<li>命令：<code>docs/subsystems/commands.md</code>（CommandDefinition / CommandInvocation / CommandResult）</li>
+<li>设置：<code>dsh-settings/README.md</code>（volatile、autoGenerate、configure({auto:false})）</li>
+</ul>
+        </div>
+      </details>
+
+      <details class="evidence">
+        <summary>本次没做 / 没验证的事</summary>
+        <div class="body">
+<ul>
+<li>没有修改任何项目代码、profile 配置或插件安装；报告仅是只读审查结论。</li>
+<li>没有做完整的 DSH 0.3 宿主启动 + 桌面点击回归；运行态结论来自 Cordis Inspect 的 live Tool/Clients 列表与一次 curl，客户端入口 active 不等于每个交互都点过。</li>
+<li>没有改版本号；<code>engines.dsh</code> 的收紧范围是建议，等你确认。</li>
+<li>没有制作预览 / 切图；<code>meta.detail</code> 需要的话再按你的素材规则确认。</li>
+</ul>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>DSH 0.3.0-rc.4 × dsh-workbuddy-memory 0.2.7 · 只读审查报告</span>
+      <span>生成于 2026-12-19 · 自包含单文件 · 无外部资源</span>
+    </div>
+  </footer>
+</div>
+</body>
+</html>
