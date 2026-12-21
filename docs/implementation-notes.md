@@ -467,3 +467,20 @@ git tag -a v<version> -m "<标题>" && git push origin v<version>   # 触发 pub
 - 用 `plugin_manager` 两步安装：`remove_bundle dsh-workbuddy-memory`（`application: applied`）→ `install_bundle /Users/jasery/git/dsh-workbuddy-memory`（`enabled: true`，`application: applied`，`version: 0.2.7`）。这是 Plugin Manager 的正式链接安装路径，无需手改 profile；HMR 下移除再安装即可生效，无需重启。
 - 结果：`~/.dsh/profiles/desktop/package.json` 的依赖为 `link:/Users/jasery/git/dsh-workbuddy-memory`；`node_modules/dsh-workbuddy-memory` 是指向 `../../../../git/dsh-workbuddy-memory` 的符号链接；`pnpm-lock.yaml` 的 specifier 也是该 link。`dsh.profile.bundles` 中该 bundle 被移到列表末尾（重装后 21 个 bundle 中索引 20），其余组合不变。`pnpm add` 提示 linked 包不会从目标 `node_modules` 解析 peer，这是 pnpm 的通用提示；DSH 的 runtime resolution 按安装包提供 `@deepseek-ai/cordis` / `@deepseek-ai/dsh-tools` 等 peer，`application: applied` 与插件工具/记忆注入仍在线。
 - 影响与后续：desktop profile 现在直接加载 `/Users/jasery/git/dsh-workbuddy-memory` 的代码，改源码后经重载/重组合生效；**移动或删除该 checkout 会破坏 desktop profile 的插件**。要回退可 `plugin_manager remove_bundle dsh-workbuddy-memory` 再 `install_bundle dsh-workbuddy-memory@0.2.7`（或恢复上面备份并重启）。未做人工桌面 UI 点击验证。
+
+## 19. 工具卡片改为客户端 `tool.call.toolview`（2026-12-21）
+
+实测发现 §18.3 的 Host 侧 `presentCall` / `presentResult` 在 DSH 0.3 Web 客户端并不生效：客户端从会话事件原始字段渲染工具卡片，Host presenter 不进入 Client；未注册视图的第三方工具显示通用「工具调用 · memory_status · {}」行。只有 `memory_append` / `memory_edit` 的 `meta.diffs` 能命中通用 diff 模型，且标题仍为通用行。
+
+修复（`src/client.js`）：
+
+- 新增 `registerToolViews(ctx)`，在 `apply` 中向 `tool.call.toolview` slot 按 wire name 注册 `memory_status` / `memory_search` / `memory_read` / `memory_append` / `memory_edit` 五个视图；全部指向同一个 `MemoryToolView`（`React.createElement` 实现，不引入额外客户端依赖），注册用 `ctx.effect` 包裹 `ctx.slots.inject`，随插件 HMR/卸载自动清理。
+- 新增纯函数视图模型 `memoryToolModel(toolName, props)`：根据 `preparing` / `start` / `tool-result` 阶段、错误/中断状态和 Host 持久化的 `meta` 推导标题、摘要、状态与卡片模型。支持：
+  - `memory_status` → `meta` 状态列表卡片（status/mode/writable/project/user/warnings/compatibility）；
+  - `memory_search` → `meta.search` 按文件分组的命中、查询高亮、截断提示与空结果；
+  - `memory_read` → `meta.read` 带行号窗口、路径与 `totalLines`；
+  - `memory_append` / `memory_edit` → `meta.diffs` 的行级增删 diff 与 `+N -M` 汇总；
+  - 运行中、失败、已停止与旧会话缺少/损坏 `meta` 时回退显示原始结果文本，不抛错。
+- 卡片样式追加在 `client.js` 的 CSS 中，沿用 DSH 主题变量（`--dsw-*` / `--dsh-content-font-*`），行高、字号和折叠交互对齐内置 Tool 行。
+- 新增 6 条客户端单测（`tests/client.test.mjs`）：slot 注册、status/search/read/diff 渲染、错误回退等；**全量 511 / 511 通过**（macOS Node 24.22.3）。
+- live 验证：修改后 DSH 的 client-hmr 自动重载了本地链接插件；`cordis_inspect`（client `Slots.listSubTree`, root `tool.call.toolview`）确认 5 个 key（`memory_status` / `memory_search` / `memory_read` / `memory_append` / `memory_edit`）的 occupant 均 `active: true`。随后调用 `memory_status` / `memory_search` / `memory_read` 生成新卡片数据；桌面端实际点击展开效果仍需人工目视确认。

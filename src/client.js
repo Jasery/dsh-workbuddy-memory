@@ -496,6 +496,36 @@ window.__ModuleLoader__.load({
       'misc.conflictDetail': '你看到的是 {mine}，磁盘上是 {disk}。草稿没有丢，选一个：',
       'misc.issuesDetail': '（第 {lines} 行）',
       'misc.projectTabDesc': '当前项目的 MEMORY.md、日期笔记与全局用户记忆',
+
+      // tool cards (conversation tool.call.toolview slot)
+      'tool.status.title': '查看记忆状态',
+      'tool.search.title': '搜索记忆',
+      'tool.read.title': '读取记忆',
+      'tool.append.title': '追加记忆',
+      'tool.edit.title': '编辑记忆',
+      'tool.field.status': '状态',
+      'tool.field.mode': '模式',
+      'tool.field.writable': '可写',
+      'tool.field.project': '项目',
+      'tool.field.user': '用户',
+      'tool.field.warnings': '警告',
+      'tool.field.compatibility': '兼容性',
+      'tool.yes': '是',
+      'tool.no': '否',
+      'tool.none': '（无）',
+      'tool.state.running': '运行中',
+      'tool.state.failed': '失败',
+      'tool.state.stopped': '已停止',
+      'tool.runningDetail': '正在执行…',
+      'tool.noOutput': '没有可显示的文本结果。',
+      'tool.search.heading': '搜索“{query}”',
+      'tool.search.count': '{count} 条匹配',
+      'tool.search.empty': '没有匹配的记忆。',
+      'tool.search.truncated': '结果已截断，共 {total} 条',
+      'tool.read.range': '第 {from}–{to} 行，共 {total} 行',
+      'tool.read.empty': '没有可显示的内容。',
+      'tool.moreLines': '还有 {count} 行未显示',
+      'tool.diff.tooLarge': '改动较大，无法在此完整预览。',
     }
 
     const EN = {
@@ -880,6 +910,36 @@ window.__ModuleLoader__.load({
       'misc.conflictDetail': "You saw {mine}, the disk has {disk}. Your draft is not lost — pick one:",
       'misc.issuesDetail': "(line {lines})",
       'misc.projectTabDesc': "This project’s MEMORY.md, daily notes and the global user memory",
+
+      // tool cards (conversation tool.call.toolview slot)
+      'tool.status.title': 'Check memory status',
+      'tool.search.title': 'Search memory',
+      'tool.read.title': 'Read memory',
+      'tool.append.title': 'Append memory',
+      'tool.edit.title': 'Edit memory',
+      'tool.field.status': 'Status',
+      'tool.field.mode': 'Mode',
+      'tool.field.writable': 'Writable',
+      'tool.field.project': 'Project',
+      'tool.field.user': 'User',
+      'tool.field.warnings': 'Warnings',
+      'tool.field.compatibility': 'Compatibility',
+      'tool.yes': 'Yes',
+      'tool.no': 'No',
+      'tool.none': '(none)',
+      'tool.state.running': 'Running',
+      'tool.state.failed': 'Failed',
+      'tool.state.stopped': 'Stopped',
+      'tool.runningDetail': 'Running…',
+      'tool.noOutput': 'No text output to display.',
+      'tool.search.heading': 'Search “{query}”',
+      'tool.search.count': '{count} match(es)',
+      'tool.search.empty': 'No memory matches.',
+      'tool.search.truncated': 'Results truncated — {total} total',
+      'tool.read.range': 'Lines {from}–{to} of {total}',
+      'tool.read.empty': 'No content to display.',
+      'tool.moreLines': '{count} more line(s) not shown',
+      'tool.diff.tooLarge': 'The change is too large to preview here.',
     }
 
     /**
@@ -1242,6 +1302,110 @@ window.__ModuleLoader__.load({
         .wbm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .wbm-doc-head, .wbm-doc-body { padding-left: 12px; padding-right: 12px; }
       }
+
+      /* ── conversation tool cards (tool.call.toolview) ─────────────────── */
+      .wbm-tool {
+        --wbm-panel: var(--dsw-alias-bg-layer-1, #141922);
+        --wbm-panel-2: var(--dsw-alias-bg-layer-2, #1a212c);
+        --wbm-border: var(--dsw-alias-border-l2, rgba(127,127,127,.24));
+        --wbm-border-soft: var(--dsw-alias-border-l1, rgba(127,127,127,.14));
+        --wbm-text: var(--dsw-alias-label-primary, #e4e8ef);
+        --wbm-text-2: var(--dsw-alias-label-secondary, #a3adbd);
+        --wbm-text-3: var(--dsw-alias-label-tertiary, #747e8e);
+        --wbm-accent: var(--dsw-alias-state-business-primary, #6ea8fe);
+        --wbm-ok: var(--dsw-alias-state-success-primary, #7dd3a0);
+        --wbm-warn: var(--dsw-alias-state-warn-primary, #e8b96a);
+        --wbm-danger: var(--dsw-alias-state-error-primary, #ef8080);
+        --wbm-radius: var(--dsw-radius-md, 8px);
+        --wbm-code-font: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
+        display: block;
+        color: var(--dsw-alias-label-tertiary, var(--wbm-text-3));
+        font-family: inherit;
+      }
+      .wbm-tool * { box-sizing: border-box; }
+      .wbm-tool-row {
+        display: flex; align-items: center; gap: 6px; width: 100%;
+        min-height: 24px; margin: 0; padding: 0 2px;
+        border: 0; border-radius: 6px; background: transparent; font: inherit;
+        font-size: var(--dsh-content-font-size-secondary, 13px);
+        line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+        color: inherit; text-align: left; cursor: pointer;
+      }
+      .wbm-tool-row:hover:not(:disabled),
+      .wbm-tool-row[aria-expanded="true"] { color: var(--dsw-alias-label-secondary, var(--wbm-text-2)); }
+      .wbm-tool-row:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, var(--wbm-accent)); outline-offset: 1px; }
+      .wbm-tool-row:disabled { opacity: 1; cursor: default; }
+      .wbm-tool-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+      .wbm-tool-title { flex: none; font-weight: 400; }
+      .wbm-tool-sep { flex: none; width: 2px; height: 2px; border-radius: 1px; margin: 0 2px; background: currentColor; opacity: .55; }
+      .wbm-tool-summary { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .wbm-tool-summary.error { color: var(--wbm-danger); }
+      .wbm-tool-summary.stopped { color: var(--dsw-alias-state-warn-label, var(--wbm-warn)); }
+      .wbm-tool-stats { flex: none; margin-left: 6px; white-space: nowrap; font-family: var(--wbm-code-font); font-size: calc(var(--dsh-content-font-size-secondary, 13px) - 2px); }
+      .wbm-tool-stats .add { color: var(--wbm-ok); }
+      .wbm-tool-stats .del { color: var(--wbm-danger); }
+      .wbm-tool-chevron { flex: none; display: inline-flex; align-items: center; justify-content: center; margin-left: 2px; opacity: .65; }
+      .wbm-tool-sr {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+      }
+      .wbm-tool-body { margin: 4px 0 6px 4px; }
+      .wbm-tool-card {
+        overflow: hidden; border: .5px solid var(--wbm-border); border-radius: var(--wbm-radius);
+        background: var(--dsw-alias-markdown-code-block, var(--wbm-panel));
+        color: var(--wbm-text-2); font-size: 12px; line-height: 1.55;
+      }
+      .wbm-tool-card-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 7px 10px; border-bottom: 1px solid var(--wbm-border-soft);
+        background: var(--dsw-alias-bg-layer-2, var(--wbm-panel-2));
+      }
+      .wbm-tool-heading { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wbm-text-2); font-weight: 500; }
+      .wbm-tool-path { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wbm-text-2); }
+      .wbm-tool-meta { flex: none; color: var(--wbm-text-3); font-size: 11px; white-space: nowrap; }
+      .wbm-tool-grid {
+        display: grid; grid-template-columns: max-content minmax(0, 1fr);
+        gap: 3px 14px; padding: 9px 10px;
+      }
+      .wbm-tool-k { color: var(--wbm-text-3); }
+      .wbm-tool-v { color: var(--wbm-text-2); min-width: 0; word-break: break-word; }
+      .wbm-tool-block { padding: 7px 10px; border-top: 1px solid var(--wbm-border-soft); }
+      .wbm-tool-block-title { margin-bottom: 3px; color: var(--wbm-text-3); }
+      .wbm-tool-warn { color: var(--wbm-warn); overflow-wrap: anywhere; }
+      .wbm-tool-lines { max-height: 240px; overflow: auto; padding: 4px 0; }
+      .wbm-tool-group + .wbm-tool-group { border-top: 1px solid var(--wbm-border-soft); }
+      .wbm-tool-group-path {
+        position: sticky; top: 0; z-index: 1; padding: 4px 10px;
+        background: var(--dsw-alias-markdown-code-block, var(--wbm-panel));
+        color: var(--wbm-text-3); font-family: var(--wbm-code-font); font-size: 11px;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .wbm-tool-line { display: flex; align-items: flex-start; gap: 10px; padding: 1px 10px; min-width: 0; }
+      .wbm-tool-ln {
+        flex: none; width: 3.2em; text-align: right; color: var(--wbm-text-3);
+        user-select: none; font-family: var(--wbm-code-font); font-size: 11px; line-height: 1.65;
+      }
+      .wbm-tool-code {
+        flex: 1 1 auto; min-width: 0; white-space: pre-wrap; word-break: break-word;
+        font-family: var(--wbm-code-font); font-size: 12px; color: var(--wbm-text-2);
+      }
+      .wbm-tool-mark { border-radius: 2px; background: color-mix(in srgb, var(--wbm-accent) 28%, transparent); color: inherit; }
+      .wbm-tool-empty, .wbm-tool-foot { padding: 7px 10px; color: var(--wbm-text-3); font-size: 11.5px; }
+      .wbm-tool-running { padding: 8px 10px; color: var(--wbm-text-3); }
+      .wbm-tool-diff-row { display: flex; align-items: flex-start; gap: 8px; padding: 0 10px; min-width: 0; }
+      .wbm-tool-diff-row.add { background: color-mix(in srgb, var(--wbm-ok) 10%, transparent); }
+      .wbm-tool-diff-row.del { background: color-mix(in srgb, var(--wbm-danger) 10%, transparent); }
+      .wbm-tool-diff-row.add .wbm-tool-diff-sign, .wbm-tool-diff-row.add .wbm-tool-code { color: var(--wbm-ok); }
+      .wbm-tool-diff-row.del .wbm-tool-diff-sign, .wbm-tool-diff-row.del .wbm-tool-code { color: var(--wbm-danger); }
+      .wbm-tool-diff-sign { flex: none; width: 1ch; user-select: none; font-family: var(--wbm-code-font); font-size: 12px; }
+      .wbm-tool-diff-row .wbm-tool-code { font-size: 12px; }
+      .wbm-tool-diff + .wbm-tool-diff { border-top: 1px solid var(--wbm-border-soft); }
+      .wbm-tool-raw {
+        margin: 0; padding: 10px 12px; max-height: 240px; overflow: auto;
+        white-space: pre-wrap; word-break: break-word; color: var(--wbm-text-2);
+        font-family: var(--wbm-code-font); font-size: 12px; line-height: 1.55;
+      }
+      .wbm-tool-raw.error { color: var(--wbm-danger); }
     `
 
     const STYLE_ID = 'dsh-workbuddy-memory-styles'
@@ -4881,6 +5045,518 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // ── conversation tool cards ─────────────────────────────────────────────
+    //
+    // DSH 0.3 renders tool calls in the browser from the persisted call/result
+    // slices; Host `presentCall` / `presentResult` never reach the client.
+    // Register a keyed `tool.call.toolview` for each WorkBuddy tool and rebuild
+    // the cards from the same `meta` the Host writes through presentationMeta.
+
+    const TOOL_VIEW_NAMES = ['memory_status', 'memory_search', 'memory_read', 'memory_append', 'memory_edit']
+
+    const TOOL_TITLE_KEYS = {
+      memory_status: 'tool.status.title',
+      memory_search: 'tool.search.title',
+      memory_read: 'tool.read.title',
+      memory_append: 'tool.append.title',
+      memory_edit: 'tool.edit.title',
+    }
+
+    const TOOL_ARG_KEYS = ['target', 'section', 'mode', 'date', 'query', 'scope', 'text', 'match', 'replacement']
+    const TOOL_RESULT_LINE_LIMIT = 400
+    const TOOL_DISPLAY_LINE_LIMIT = 200
+    const TOOL_MORE_LINE_LIMIT = 120
+
+    function isPlainObject(value) {
+      return value !== null && typeof value === 'object' && !Array.isArray(value)
+    }
+
+    function parseJsonObject(raw) {
+      if (typeof raw !== 'string' || raw === '') return null
+      try {
+        const value = JSON.parse(raw)
+        return isPlainObject(value) ? value : null
+      } catch {
+        return null
+      }
+    }
+
+    function blockArgsObject(block) {
+      if (!isPlainObject(block)) return {}
+      let raw
+      if (block.kind === 'tool-result') raw = block.call?.argsRaw
+      else if (block.phase === 'start') raw = block.argsRaw
+      const out = parseJsonObject(raw) ?? {}
+      const args = block.args
+      if (args && typeof args.text === 'function') {
+        for (const key of TOOL_ARG_KEYS) {
+          if (typeof out[key] === 'string') continue
+          try {
+            const value = args.text(key)
+            if (typeof value === 'string') out[key] = value
+          } catch {
+            // A partial preparing argument may refuse reads; the row still
+            // renders with whatever prefix it has.
+          }
+        }
+      }
+      return out
+    }
+
+    function toolResultText(block) {
+      if (!isPlainObject(block)) return ''
+      const parts = Array.isArray(block.content)
+        ? block.content
+          .filter((part) => isPlainObject(part) && part.type === 'text' && typeof part.text === 'string')
+          .map((part) => part.text)
+        : []
+      let text = parts.join('\n')
+      if (text === '' && isPlainObject(block.error)) {
+        text = [block.error.name, block.error.code].filter((part) => typeof part === 'string' && part !== '').join(': ')
+      }
+      return text
+    }
+
+    function firstTextLine(text) {
+      const value = String(text ?? '')
+      const at = value.indexOf('\n')
+      return at === -1 ? value : value.slice(0, at)
+    }
+
+    function narrowStatusMeta(meta) {
+      if (!isPlainObject(meta)) return null
+      const hasAny = typeof meta.status === 'string' || typeof meta.mode === 'string'
+        || typeof meta.writable === 'boolean' || typeof meta.project === 'string' || typeof meta.user === 'string'
+        || Array.isArray(meta.warnings) || Array.isArray(meta.compatibility)
+      if (!hasAny) return null
+      return {
+        kind: 'status',
+        status: typeof meta.status === 'string' ? meta.status : null,
+        mode: typeof meta.mode === 'string' ? meta.mode : null,
+        writable: typeof meta.writable === 'boolean' ? meta.writable : null,
+        project: typeof meta.project === 'string' ? meta.project : null,
+        user: typeof meta.user === 'string' ? meta.user : null,
+        warnings: Array.isArray(meta.warnings) ? meta.warnings.filter((line) => typeof line === 'string').slice(0, 4) : [],
+        compatibility: Array.isArray(meta.compatibility) ? meta.compatibility.filter((line) => typeof line === 'string').slice(0, 20) : [],
+      }
+    }
+
+    function narrowSearchMeta(meta) {
+      const search = isPlainObject(meta) && isPlainObject(meta.search) ? meta.search : null
+      if (!search || typeof search.query !== 'string' || !Array.isArray(search.hits)) return null
+      const groups = new Map()
+      let count = 0
+      for (const hit of search.hits) {
+        if (!isPlainObject(hit)) continue
+        const file = typeof hit.file === 'string' ? hit.file : typeof hit.path === 'string' ? hit.path : ''
+        if (file === '' || typeof hit.text !== 'string') continue
+        const lineNumber = Number.isInteger(hit.line) && hit.line >= 0 ? hit.line : 0
+        let matches = groups.get(file)
+        if (!matches) {
+          matches = []
+          groups.set(file, matches)
+        }
+        matches.push({ lineNumber, line: hit.text })
+        count += 1
+      }
+      return {
+        kind: 'search',
+        query: search.query,
+        files: [...groups].map(([path, matches]) => ({ path, matches })),
+        truncated: search.truncated === true,
+        total: Number.isInteger(search.total) && search.total >= 0 ? search.total : count,
+        filesCount: Number.isFinite(search.files) ? search.files : groups.size,
+      }
+    }
+
+    function narrowReadMeta(meta) {
+      const read = isPlainObject(meta) && isPlainObject(meta.read) ? meta.read : null
+      if (!read || typeof read.path !== 'string' || !Array.isArray(read.lines)) return null
+      if (!Number.isInteger(read.offset) || read.offset < 1) return null
+      if (!Number.isInteger(read.totalLines) || read.totalLines < 0) return null
+      const lines = []
+      let previous = read.offset - 1
+      for (const line of read.lines) {
+        if (!isPlainObject(line) || !Number.isInteger(line.number) || typeof line.text !== 'string') return null
+        if (line.number <= previous || line.number < 1 || line.number > read.totalLines) return null
+        previous = line.number
+        lines.push({ number: line.number, text: line.text })
+      }
+      return { kind: 'read', path: read.path, offset: read.offset, totalLines: read.totalLines, lines }
+    }
+
+    function narrowDiffMeta(meta) {
+      if (!isPlainObject(meta) || !Array.isArray(meta.diffs) || meta.diffs.length === 0) return null
+      const diffs = []
+      for (const hunk of meta.diffs) {
+        if (!isPlainObject(hunk) || typeof hunk.path !== 'string') return null
+        if (hunk.oldText !== null && typeof hunk.oldText !== 'string') return null
+        if (typeof hunk.newText !== 'string') return null
+        diffs.push({ path: hunk.path, oldText: hunk.oldText, newText: hunk.newText })
+      }
+      return { kind: 'diff', diffs }
+    }
+
+    function displayTextLines(text) {
+      if (typeof text !== 'string' || text === '') return []
+      const lines = text.split('\n')
+      if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop()
+      return lines
+    }
+
+    /** Line rows for one persisted diff hunk; unchanged rows carry a space sign. */
+    function diffRowsForHunk(hunk) {
+      const value = isPlainObject(hunk) ? hunk : {}
+      const after = displayTextLines(typeof value.newText === 'string' ? value.newText : '')
+      if (value.oldText === null || value.oldText === undefined) {
+        const rows = after.map((text) => ({ type: 'add', text }))
+        return {
+          rows: rows.slice(0, TOOL_RESULT_LINE_LIMIT),
+          added: rows.length,
+          removed: 0,
+          truncated: rows.length > TOOL_RESULT_LINE_LIMIT,
+        }
+      }
+      const before = displayTextLines(value.oldText)
+      if (before.length === 0 && after.length === 0) return { rows: [], added: 0, removed: 0, truncated: false }
+      const diff = lineDiff(before.join('\n'), after.join('\n'), TOOL_RESULT_LINE_LIMIT)
+      if (diff.truncated) return { rows: [], added: 0, removed: 0, truncated: true }
+      return { rows: diff.rows, added: diff.added, removed: diff.removed, truncated: false }
+    }
+
+    function diffStatsForDiffs(diffs) {
+      let added = 0
+      let removed = 0
+      if (Array.isArray(diffs)) {
+        for (const hunk of diffs) {
+          const info = diffRowsForHunk(hunk)
+          added += info.added
+          removed += info.removed
+        }
+      }
+      return { added, removed }
+    }
+
+    function memoryToolSummary(toolName, args, meta) {
+      if (toolName === 'memory_status') {
+        if (isPlainObject(meta) && typeof meta.status === 'string') {
+          return typeof meta.mode === 'string' && meta.mode !== '' ? `${meta.status} · ${meta.mode}` : meta.status
+        }
+        return ''
+      }
+      if (toolName === 'memory_search') {
+        const fromArgs = typeof args.query === 'string' ? args.query.trim() : ''
+        if (fromArgs !== '') return fromArgs
+        return isPlainObject(meta) && isPlainObject(meta.search) && typeof meta.search.query === 'string'
+          ? meta.search.query
+          : ''
+      }
+      if (toolName === 'memory_read' || toolName === 'memory_append' || toolName === 'memory_edit') {
+        let target = typeof args.target === 'string' ? args.target : ''
+        if (target === '' && toolName === 'memory_read' && isPlainObject(meta) && isPlainObject(meta.read) && typeof meta.read.path === 'string') {
+          target = meta.read.path
+        }
+        const section = typeof args.section === 'string' ? args.section.trim() : ''
+        return [target, section].filter(Boolean).join(' · ')
+      }
+      return ''
+    }
+
+    function memoryToolBody(toolName, block, meta, rawText) {
+      const tool = TOOL_TITLE_KEYS[toolName] ? toolName : ''
+      if (tool === 'memory_status') return narrowStatusMeta(meta)
+      if (tool === 'memory_search') return narrowSearchMeta(meta)
+      if (tool === 'memory_read') return narrowReadMeta(meta)
+      if (tool === 'memory_append' || tool === 'memory_edit') return narrowDiffMeta(meta)
+      return null
+    }
+
+    /**
+     * Pure view model for one WorkBuddy tool card. Exposed to unit tests through
+     * __internals; the React components below only translate and lay it out.
+     */
+    function memoryToolModel(toolName, props) {
+      const block = isPlainObject(props) && isPlainObject(props.block) ? props.block : null
+      const tool = typeof toolName === 'string' && toolName !== ''
+        ? toolName
+        : isPlainObject(block) && typeof block.name === 'string' ? block.name : ''
+      const done = isPlainObject(block) && block.kind === 'tool-result'
+      const phase = done ? 'result' : isPlainObject(block) && block.phase === 'start' ? 'start' : 'preparing'
+      const args = blockArgsObject(block)
+      const meta = done && isPlainObject(block.meta) ? block.meta : null
+      const rawText = done ? toolResultText(block) : ''
+      let state = 'preparing'
+      if (phase === 'start') state = 'running'
+      else if (phase === 'result') {
+        if (block.isError) state = 'error'
+        else if ((isPlainObject(block.error) && block.error.code === 'interrupted')
+          || (isPlainObject(block.meta) && block.meta.stopped === true)) state = 'stopped'
+        else state = 'ok'
+      }
+      let body = null
+      if (phase === 'start') body = { kind: 'running' }
+      else if (phase === 'result') {
+        if (state === 'error' || state === 'stopped') {
+          body = { kind: 'text', text: rawText, error: true }
+        } else {
+          body = memoryToolBody(tool, block, meta, rawText) ?? { kind: 'text', text: rawText, error: false }
+        }
+      }
+      let summary = memoryToolSummary(tool, args, meta)
+      if (state === 'error' || state === 'stopped') {
+        const line = firstTextLine(rawText)
+        if (line !== '') summary = line
+      }
+      return {
+        tool,
+        titleKey: TOOL_TITLE_KEYS[tool] ?? null,
+        summary,
+        state,
+        body,
+        expandable: state !== 'preparing' && body !== null,
+      }
+    }
+
+    function markSearchText(text, query) {
+      const source = String(text ?? '')
+      const needle = String(query ?? '')
+      if (needle === '') return source
+      const lower = source.toLowerCase()
+      const target = needle.toLowerCase()
+      if (target === '') return source
+      const parts = []
+      let from = 0
+      let count = 0
+      while (count < 20) {
+        const found = lower.indexOf(target, from)
+        if (found === -1) break
+        if (found > from) parts.push(source.slice(from, found))
+        parts.push(h('mark', { key: `m${count}`, className: 'wbm-tool-mark' }, source.slice(found, found + needle.length)))
+        from = found + needle.length
+        count += 1
+      }
+      if (parts.length === 0) return source
+      if (from < source.length) parts.push(source.slice(from))
+      return parts
+    }
+
+    function renderStatusCard(body) {
+      const value = (v) => (typeof v === 'string' && v !== '' ? v : t('tool.none'))
+      const rows = [
+        [t('tool.field.status'), value(body.status)],
+        [t('tool.field.mode'), value(body.mode)],
+        [t('tool.field.writable'), body.writable === true ? t('tool.yes') : body.writable === false ? t('tool.no') : '—'],
+        [t('tool.field.project'), value(body.project)],
+        [t('tool.field.user'), value(body.user)],
+      ]
+      return h(
+        'div',
+        { className: 'wbm-tool-card wbm-tool-status' },
+        h(
+          'div',
+          { className: 'wbm-tool-grid' },
+          rows.flatMap(([key, text]) => [
+            h('span', { key: `${key}-k`, className: 'wbm-tool-k' }, key),
+            h('span', { key: `${key}-v`, className: 'wbm-tool-v' }, text),
+          ]),
+        ),
+        body.warnings.length > 0
+          ? h(
+            'div',
+            { className: 'wbm-tool-block' },
+            h('div', { className: 'wbm-tool-block-title' }, t('tool.field.warnings')),
+            ...body.warnings.map((line, index) => h('div', { key: `w${index}`, className: 'wbm-tool-warn' }, line)),
+          )
+          : null,
+        body.compatibility.length > 0
+          ? h(
+            'div',
+            { className: 'wbm-tool-block' },
+            h('div', { className: 'wbm-tool-block-title' }, t('tool.field.compatibility')),
+            h('div', { className: 'wbm-tool-v' }, body.compatibility.join(', ')),
+          )
+          : null,
+      )
+    }
+
+    function renderSearchCard(body) {
+      const shown = body.files.reduce((sum, file) => sum + file.matches.length, 0)
+      return h(
+        'div',
+        { className: 'wbm-tool-card wbm-tool-search' },
+        h(
+          'div',
+          { className: 'wbm-tool-card-head' },
+          h('span', { className: 'wbm-tool-heading' }, t('tool.search.heading', { query: body.query })),
+          h(
+            'span',
+            { className: 'wbm-tool-meta' },
+            body.truncated ? t('tool.search.truncated', { total: body.total }) : t('tool.search.count', { count: shown }),
+          ),
+        ),
+        body.files.length === 0
+          ? h('div', { className: 'wbm-tool-empty' }, t('tool.search.empty'))
+          : h(
+            'div',
+            { className: 'wbm-tool-lines' },
+            ...body.files.map((file, fileIndex) => h(
+              'div',
+              { key: `f${fileIndex}`, className: 'wbm-tool-group' },
+              h('div', { className: 'wbm-tool-group-path' }, file.path),
+              ...file.matches.map((match, index) => h(
+                'div',
+                { key: `m${index}`, className: 'wbm-tool-line' },
+                h('span', { className: 'wbm-tool-ln' }, String(match.lineNumber)),
+                h('span', { className: 'wbm-tool-code' }, markSearchText(match.line, body.query)),
+              )),
+            )),
+          ),
+        body.truncated ? h('div', { className: 'wbm-tool-foot' }, t('tool.search.truncated', { total: body.total })) : null,
+      )
+    }
+
+    function renderReadCard(body) {
+      const shown = body.lines.slice(0, TOOL_MORE_LINE_LIMIT)
+      const last = body.lines.length > 0 ? body.lines[body.lines.length - 1].number : body.offset
+      return h(
+        'div',
+        { className: 'wbm-tool-card wbm-tool-read' },
+        h(
+          'div',
+          { className: 'wbm-tool-card-head' },
+          h('span', { className: 'wbm-tool-path' }, body.path),
+          h('span', { className: 'wbm-tool-meta' }, t('tool.read.range', { from: body.offset, to: last, total: body.totalLines })),
+        ),
+        body.lines.length === 0
+          ? h('div', { className: 'wbm-tool-empty' }, t('tool.read.empty'))
+          : h(
+            'div',
+            { className: 'wbm-tool-lines' },
+            ...shown.map((line) => h(
+              'div',
+              { key: `l${line.number}`, className: 'wbm-tool-line' },
+              h('span', { className: 'wbm-tool-ln' }, String(line.number)),
+              h('span', { className: 'wbm-tool-code' }, line.text === '' ? ' ' : line.text),
+            )),
+          ),
+        body.lines.length > shown.length
+          ? h('div', { className: 'wbm-tool-foot' }, t('tool.moreLines', { count: body.lines.length - shown.length }))
+          : null,
+      )
+    }
+
+    function renderDiffCard(body) {
+      return h(
+        'div',
+        { className: 'wbm-tool-card wbm-tool-diffs' },
+        ...body.diffs.map((hunk, hunkIndex) => {
+          const info = diffRowsForHunk(hunk)
+          const rows = info.rows.slice(0, TOOL_DISPLAY_LINE_LIMIT)
+          const hidden = info.rows.length - rows.length
+          return h(
+            'div',
+            { key: `d${hunkIndex}`, className: 'wbm-tool-diff' },
+            h(
+              'div',
+              { className: 'wbm-tool-card-head' },
+              h('span', { className: 'wbm-tool-path' }, hunk.path),
+              h(
+                'span',
+                { className: 'wbm-tool-stats' },
+                h('span', { className: 'add' }, `+${info.added}`),
+                ' ',
+                h('span', { className: 'del' }, `-${info.removed}`),
+              ),
+            ),
+            info.truncated && info.rows.length === 0
+              ? h('div', { className: 'wbm-tool-empty' }, t('tool.diff.tooLarge'))
+              : h(
+                'div',
+                { className: 'wbm-tool-lines' },
+                ...rows.map((row, index) => h(
+                  'div',
+                  { key: `r${index}`, className: `wbm-tool-diff-row ${row.type}` },
+                  h('span', { className: 'wbm-tool-diff-sign', 'aria-hidden': 'true' }, row.type === 'add' ? '+' : row.type === 'del' ? '-' : ' '),
+                  h('span', { className: 'wbm-tool-code' }, row.text === '' ? ' ' : row.text),
+                )),
+              ),
+            hidden > 0 ? h('div', { className: 'wbm-tool-foot' }, t('tool.moreLines', { count: hidden })) : null,
+          )
+        }),
+      )
+    }
+
+    function renderMemoryToolBody(body) {
+      if (!body) return null
+      if (body.kind === 'status') return renderStatusCard(body)
+      if (body.kind === 'search') return renderSearchCard(body)
+      if (body.kind === 'read') return renderReadCard(body)
+      if (body.kind === 'diff') return renderDiffCard(body)
+      if (body.kind === 'running') return h('div', { className: 'wbm-tool-card wbm-tool-running' }, t('tool.runningDetail'))
+      return h('pre', { className: `wbm-tool-card wbm-tool-raw${body.error ? ' error' : ''}` }, body.text || t('tool.noOutput'))
+    }
+
+    /** Keyed conversation view for all five WorkBuddy memory tools. */
+    function MemoryToolView(props) {
+      const model = memoryToolModel(props?.toolName, props)
+      const disclosure = typeof props?.useDisclosure === 'function' ? props.useDisclosure() : null
+      const open = Boolean(disclosure?.expanded) && model.expandable
+      const title = model.titleKey ? t(model.titleKey) : model.tool
+      const stats = model.body && model.body.kind === 'diff' ? diffStatsForDiffs(model.body.diffs) : null
+      const showStats = stats !== null && (stats.added > 0 || stats.removed > 0)
+      const statusText = model.state === 'running' ? t('tool.state.running')
+        : model.state === 'error' ? t('tool.state.failed')
+          : model.state === 'stopped' ? t('tool.state.stopped') : ''
+      return h(
+        'div',
+        { className: 'wbm-tool', 'data-wbm-tool': model.tool, 'data-state': model.state },
+        statusText !== '' ? h('span', { className: 'wbm-tool-sr' }, statusText) : null,
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'wbm-tool-row',
+            disabled: !model.expandable,
+            'aria-expanded': model.expandable ? open : undefined,
+            onClick: model.expandable && typeof disclosure?.toggle === 'function' ? () => disclosure.toggle() : undefined,
+          },
+          h('span', { className: 'wbm-tool-icon', 'aria-hidden': 'true' }, h(ProjectIcon, { size: 14 })),
+          h('span', { className: 'wbm-tool-title' }, title),
+          model.summary !== '' ? h('span', { className: 'wbm-tool-sep', 'aria-hidden': 'true' }) : null,
+          model.summary !== ''
+            ? h(
+              'span',
+              { className: `wbm-tool-summary${model.state === 'error' ? ' error' : model.state === 'stopped' ? ' stopped' : ''}` },
+              model.summary,
+            )
+            : null,
+          showStats
+            ? h(
+              'span',
+              { className: 'wbm-tool-stats' },
+              h('span', { className: 'add' }, `+${stats.added}`),
+              ' ',
+              h('span', { className: 'del' }, `-${stats.removed}`),
+            )
+            : null,
+          model.expandable
+            ? h('span', { className: 'wbm-tool-chevron', 'aria-hidden': 'true' }, h(ChevronIcon, { size: 12, open }))
+            : null,
+        ),
+        open ? h('div', { className: 'wbm-tool-body' }, renderMemoryToolBody(model.body)) : null,
+      )
+    }
+
+    function registerToolViews(ctx) {
+      for (const key of TOOL_VIEW_NAMES) {
+        ctx.effect(() =>
+          ctx.slots.inject('tool.call.toolview', () =>
+            ctx.slots.register({ name: 'tool.call.toolview', key }, MemoryToolView),
+          ),
+        )
+      }
+    }
+
     // ── registration ────────────────────────────────────────────────────────
 
     function registerSurfaces(ctx, flags) {
@@ -4965,6 +5641,7 @@ window.__ModuleLoader__.load({
         // through the module's own dictionaries.
       }
       runtime.t = bindCopy(ctx)
+      registerToolViews(ctx)
 
       ctx.inject(['layout'], (scoped) => {
         runtime.layout = scoped.layout
@@ -5077,6 +5754,13 @@ window.__ModuleLoader__.load({
         getJson,
         postJson,
         ensureStyles,
+        TOOL_VIEW_NAMES,
+        TOOL_TITLE_KEYS,
+        memoryToolModel,
+        diffRowsForHunk,
+        diffStatsForDiffs,
+        MemoryToolView,
+        registerToolViews,
         MemoryWorkspace,
         MemoryOverviewPanel,
         MemoryPanel,

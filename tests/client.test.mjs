@@ -748,3 +748,248 @@ test('every literal the panel translates exists in both dictionaries', () => {
   assert.deepEqual(missing, [], 'keys with no copy in both languages')
   assert.ok(keys.length > 100, `the scan found the dictionaries (${keys.length} keys)`)
 })
+
+/** Synthetic recorded tool-result slice as the conversation runtime hands it to a view. */
+function toolResult(name, args, meta, extra = {}) {
+  return {
+    kind: 'tool-result',
+    name,
+    call: { name, argsRaw: JSON.stringify(args) },
+    content: [{ type: 'text', text: JSON.stringify({ ok: true }) }],
+    isError: false,
+    meta,
+    args: {},
+    subCalls: [],
+    ...extra,
+  }
+}
+
+function renderToolView(toolName, block, open) {
+  return expand(module.__internals.MemoryToolView({
+    toolName,
+    block,
+    useDisclosure: () => ({ expanded: open, toggle() {} }),
+  }))
+}
+
+test('tool views register every WorkBuddy memory tool under tool.call.toolview', () => {
+  const { TOOL_VIEW_NAMES, registerToolViews } = module.__internals
+  assert.deepEqual(TOOL_VIEW_NAMES, ['memory_status', 'memory_search', 'memory_read', 'memory_append', 'memory_edit'])
+  const seen = []
+  const disposers = []
+  const ctx = {
+    effect(fn) {
+      disposers.push(fn())
+    },
+    slots: {
+      inject(name, fn) {
+        assert.equal(name, 'tool.call.toolview')
+        return fn()
+      },
+      register(desc, component) {
+        assert.equal(desc.name, 'tool.call.toolview')
+        assert.equal(component, module.__internals.MemoryToolView)
+        seen.push(desc.key)
+        return () => {}
+      },
+    },
+  }
+  registerToolViews(ctx)
+  assert.deepEqual(seen, TOOL_VIEW_NAMES)
+  assert.equal(disposers.length, TOOL_VIEW_NAMES.length)
+  assert.ok(disposers.every((dispose) => typeof dispose === 'function'))
+})
+
+test('memory_status renders a structured status card instead of the generic row', () => {
+  const { memoryToolModel } = module.__internals
+  const block = toolResult('memory_status', {}, {
+    status: 'ok',
+    mode: 'layered',
+    writable: true,
+    project: '/repo/.workbuddy/memory/MEMORY.md',
+    user: '/home/u/.workbuddy/MEMORY.md',
+    warnings: ['ambiguous profile'],
+    compatibility: ['directory:truncated'],
+  })
+  const model = memoryToolModel('memory_status', { block })
+  assert.equal(model.titleKey, 'tool.status.title')
+  assert.equal(model.summary, 'ok · layered')
+  assert.equal(model.state, 'ok')
+  assert.equal(model.expandable, true)
+  assert.equal(model.body.kind, 'status')
+  assert.equal(model.body.writable, true)
+  assert.deepEqual(model.body.warnings, ['ambiguous profile'])
+
+  const open = text(renderToolView('memory_status', block, true))
+  assert.match(open, /查看记忆状态/)
+  assert.match(open, /ok · layered/)
+  assert.match(open, /可写/)
+  assert.match(open, /ambiguous profile/)
+  assert.match(open, /directory:truncated/)
+  assert.doesNotMatch(open, /"mode":"layered"/, 'the raw JSON envelope stays out of the card')
+
+  const collapsed = text(renderToolView('memory_status', block, false))
+  assert.match(collapsed, /查看记忆状态/)
+  assert.doesNotMatch(collapsed, /ambiguous profile/)
+})
+
+test('memory_search groups hits by file and marks the query', () => {
+  const { memoryToolModel } = module.__internals
+  const block = toolResult('memory_search', { query: '分支' }, {
+    search: {
+      query: '分支',
+      hits: [
+        { file: 'user/MEMORY.md', line: 12, text: '要切新分支处理' },
+        { file: 'project/MEMORY.md', line: 3, text: '分支规则' },
+        { file: 'user/MEMORY.md', line: 20, text: '不要直接推 main' },
+      ],
+      truncated: true,
+      total: 5,
+      files: 2,
+    },
+  })
+  const model = memoryToolModel('memory_search', { block })
+  assert.equal(model.titleKey, 'tool.search.title')
+  assert.equal(model.summary, '分支')
+  assert.equal(model.body.kind, 'search')
+  assert.equal(model.body.query, '分支')
+  assert.deepEqual(model.body.files.map((file) => file.path), ['user/MEMORY.md', 'project/MEMORY.md'])
+  assert.equal(model.body.files[0].matches.length, 2)
+  assert.equal(model.body.truncated, true)
+  assert.equal(model.body.total, 5)
+
+  const tree = renderToolView('memory_search', block, true)
+  const open = text(tree)
+  assert.match(open, /搜索“分支”/)
+  assert.match(open, /结果已截断，共 5 条/)
+  assert.match(open, /user\/MEMORY\.md/)
+  assert.match(open, /要切新分支处理/)
+  assert.ok(walk(tree).some((node) => node.type === 'mark' && text(node) === '分支'), 'matched text is highlighted')
+
+  const empty = memoryToolModel('memory_search', {
+    block: toolResult('memory_search', { query: 'nope' }, {
+      search: { query: 'nope', hits: [], truncated: false, total: 0, files: 0 },
+    }),
+  })
+  assert.equal(empty.body.kind, 'search')
+  assert.equal(empty.body.files.length, 0)
+  assert.match(text(renderToolView('memory_search', toolResult('memory_search', { query: 'nope' }, {
+    search: { query: 'nope', hits: [], truncated: false, total: 0, files: 0 },
+  }), true)), /没有匹配的记忆/)
+})
+
+test('memory_read renders numbered lines and falls back when metadata is malformed', () => {
+  const { memoryToolModel } = module.__internals
+  const meta = {
+    read: {
+      path: '/home/u/.workbuddy/MEMORY.md',
+      offset: 10,
+      lines: [
+        { number: 10, text: '## 常驻记忆' },
+        { number: 11, text: '- 一条规则' },
+      ],
+      totalLines: 42,
+    },
+  }
+  const block = toolResult('memory_read', { target: 'user-memory' }, meta)
+  const model = memoryToolModel('memory_read', { block })
+  assert.equal(model.titleKey, 'tool.read.title')
+  assert.equal(model.summary, 'user-memory')
+  assert.equal(model.body.kind, 'read')
+  assert.equal(model.body.lines.length, 2)
+  assert.match(text(renderToolView('memory_read', block, true)), /第 10–11 行，共 42 行/)
+  assert.match(text(renderToolView('memory_read', block, true)), /11[\s\S]*一条规则|一条规则/)
+
+  const malformed = toolResult('memory_read', { target: 'user-memory' }, {
+    read: { path: '/x', offset: 1, lines: [{ number: 2, text: 'skip' }, { number: 1, text: 'back' }], totalLines: 5 },
+  }, { content: [{ type: 'text', text: 'plain fallback result' }] })
+  const fallback = memoryToolModel('memory_read', { block: malformed })
+  assert.equal(fallback.body.kind, 'text')
+  assert.equal(fallback.body.text, 'plain fallback result')
+  assert.match(text(renderToolView('memory_read', malformed, true)), /plain fallback result/)
+})
+
+test('write cards render persisted diff hunks and their totals', () => {
+  const { memoryToolModel, diffRowsForHunk, diffStatsForDiffs } = module.__internals
+  const newFile = diffRowsForHunk({ path: '/p/MEMORY.md', oldText: null, newText: '- first\n- second\n' })
+  assert.deepEqual(newFile.rows.map((row) => [row.type, row.text]), [['add', '- first'], ['add', '- second']])
+  assert.equal(newFile.added, 2)
+  assert.equal(newFile.removed, 0)
+
+  const edited = diffRowsForHunk({ path: '/p/MEMORY.md', oldText: '- first\n- old\n', newText: '- first\n- new\n' })
+  assert.equal(edited.added, 1)
+  assert.equal(edited.removed, 1)
+  assert.deepEqual(edited.rows.filter((row) => row.type !== 'same').map((row) => [row.type, row.text]), [['del', '- old'], ['add', '- new']])
+
+  const diffs = [{ path: '/p/MEMORY.md', oldText: '- first\n- old\n', newText: '- first\n- new\n' }]
+  assert.deepEqual(diffStatsForDiffs(diffs), { added: 1, removed: 1 })
+  const block = toolResult('memory_edit', { target: 'project-memory', section: '规则' }, { diffs })
+  const model = memoryToolModel('memory_edit', { block })
+  assert.equal(model.titleKey, 'tool.edit.title')
+  assert.equal(model.summary, 'project-memory · 规则')
+  assert.equal(model.body.kind, 'diff')
+
+  const tree = renderToolView('memory_edit', block, true)
+  const body = text(tree)
+  assert.match(body, /\/p\/MEMORY\.md/)
+  assert.match(body, /\+1/)
+  assert.match(body, /-1/)
+  assert.match(body, /- old/)
+  assert.match(body, /- new/)
+  assert.ok(walk(tree).some((node) => String(node.props?.className ?? '').includes('wbm-tool-diff-row del')))
+  assert.ok(walk(tree).some((node) => String(node.props?.className ?? '').includes('wbm-tool-diff-row add')))
+
+  const append = memoryToolModel('memory_append', {
+    block: toolResult('memory_append', { target: 'user-memory', section: '新主题' }, {
+      diffs: [{ path: '/u/MEMORY.md', oldText: null, newText: '- new entry' }],
+    }),
+  })
+  assert.equal(append.summary, 'user-memory · 新主题')
+  assert.equal(append.body.kind, 'diff')
+})
+
+test('tool cards cover running, preparing, error, stopped and legacy fallbacks', () => {
+  const { memoryToolModel } = module.__internals
+  const start = memoryToolModel('memory_search', { block: { phase: 'start', argsRaw: JSON.stringify({ query: 'memory' }), args: {} } })
+  assert.equal(start.state, 'running')
+  assert.equal(start.summary, 'memory')
+  assert.equal(start.expandable, true)
+  assert.equal(start.body.kind, 'running')
+  assert.match(text(renderToolView('memory_search', { phase: 'start', argsRaw: '{"query":"memory"}', args: {} }, true)), /正在执行/)
+
+  const preparing = memoryToolModel('memory_read', { block: { phase: 'preparing', args: {} } })
+  assert.equal(preparing.state, 'preparing')
+  assert.equal(preparing.expandable, false)
+
+  const failed = toolResult('memory_status', {}, {
+    status: 'ok', mode: 'layered',
+  }, {
+    isError: true,
+    content: [{ type: 'text', text: 'Error: owner_required' }],
+    error: { name: 'Error', code: 'owner_required' },
+  })
+  const error = memoryToolModel('memory_status', { block: failed })
+  assert.equal(error.state, 'error')
+  assert.equal(error.summary, 'Error: owner_required')
+  assert.equal(error.body.kind, 'text')
+  assert.equal(error.body.error, true)
+  assert.match(text(renderToolView('memory_status', failed, true)), /Error: owner_required/)
+
+  const stopped = memoryToolModel('memory_append', {
+    block: toolResult('memory_append', { target: 'user-memory' }, { stopped: true }, {
+      content: [{ type: 'text', text: 'interrupted before commit' }],
+      error: { name: 'Error', code: 'interrupted' },
+    }),
+  })
+  assert.equal(stopped.state, 'stopped')
+  assert.equal(stopped.summary, 'interrupted before commit')
+
+  const legacy = toolResult('memory_search', { query: 'old' }, undefined, {
+    content: [{ type: 'text', text: 'legacy raw search output' }],
+  })
+  const old = memoryToolModel('memory_search', { block: legacy })
+  assert.equal(old.summary, 'old')
+  assert.equal(old.body.kind, 'text')
+  assert.equal(old.body.text, 'legacy raw search output')
+  assert.match(text(renderToolView('memory_search', legacy, true)), /legacy raw search output/)
+})
