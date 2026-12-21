@@ -84,6 +84,15 @@ export function describeBrief(probe, cfg, lastAssembly, t) {
   const warnings = []
   if (cfg.readOnly) warnings.push(t('status.readOnly'))
   if (!probe.hasAnyMemory) warnings.push(t('noProject'))
+  if (
+    probe.project.memoryPath
+    && !probe.project.memoryExists
+    && !cfg.readOnly
+    && cfg.write?.enabled !== false
+    && cfg.write?.ensureLayout !== false
+  ) {
+    warnings.push(t('status.projectMissing'))
+  }
   if (probe.profile.ambiguous) warnings.push(t('ambiguousProfile'))
   const mode = lastAssembly?.mode ?? cfg.inject.mode
   const compatibility = Object.entries(lastAssembly?.states ?? {})

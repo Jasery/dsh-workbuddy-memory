@@ -42,9 +42,13 @@ export function appendTool({ cfg, store, ctx }) {
   return defineTool({
     name: 'memory_append',
     description:
-      'Append one entry to WorkBuddy memory: a section of MEMORY.md, or a bullet in today\'s daily note. On a daily note, passing `section` creates that `##` heading when missing and appends under it (the file is rewritten with a backup); without `section` the bullet is appended at the end of the file, which lands in the last section if the note already has one. Returns the new revision; pass it back as expectedRevision on the next write.',
+      'Append one entry to WorkBuddy memory: a section of MEMORY.md, or a bullet in today\'s daily note. On a daily note, passing `section` creates that `##` heading when missing and appends under it (the file is rewritten with a backup); without `section` the bullet is appended at the end of the file, which lands in the last section if the note already has one. Use target project-memory for facts about this project/repo; if the project has no MEMORY.md yet, the first append creates the directory and file (when write.ensureLayout is on) — do not fall back to user-memory just because project memory is missing. Use user-memory only for cross-project preferences and general environment/tool pitfalls. Returns the new revision; pass it back as expectedRevision on the next write.',
     parameters: {
-      target: { type: 'string', required: true, description: `${TARGETS.join(' | ')}` },
+      target: {
+        type: 'string',
+        required: true,
+        description: `${TARGETS.join(' | ')} — project-memory: this project/repo (created automatically on first append; default for project-specific facts) | project-daily: this project's daily process/trial log | user-memory: cross-project preferences and general pitfalls, never a fallback for a missing project memory`,
+      },
       text: { type: 'string', required: true, description: 'entry text, without the leading "- "' },
       section: {
         type: 'string',
@@ -89,9 +93,13 @@ export function editTool({ cfg, store, ctx }) {
   return defineTool({
     name: 'memory_edit',
     description:
-      'Replace or remove one existing bullet entry in a WorkBuddy MEMORY.md, matched by literal text inside the given section. Only bullet lines are addressable: prose and sub-headings are refused with not_an_entry, and an ambiguous match is refused rather than guessed. The "- " marker and indentation are preserved, so replacement takes the entry text, not a whole line. A daily note can be edited the same way; pass its date.',
+      'Replace or remove one existing bullet entry in a WorkBuddy MEMORY.md, matched by literal text inside the given section. Only bullet lines are addressable: prose and sub-headings are refused with not_an_entry, and an ambiguous match is refused rather than guessed. The "- " marker and indentation are preserved, so replacement takes the entry text, not a whole line. A daily note can be edited the same way; pass its date. Target project-memory for entries about this project/repo and user-memory only for cross-project preferences and general pitfalls.',
     parameters: {
-      target: { type: 'string', required: true, description: 'project-memory | user-memory | project-daily' },
+      target: {
+        type: 'string',
+        required: true,
+        description: 'project-memory (this project/repo; default for project-specific facts) | user-memory (cross-project preferences and general pitfalls; not a fallback for missing project memory) | project-daily (this project\'s daily log; pass date)',
+      },
       date: { type: 'string', description: 'YYYY-MM-DD, only for project-daily; defaults to today' },
       section: { type: 'string', required: true, description: 'section heading that contains the entry' },
       match: { type: 'string', required: true, description: 'literal text identifying exactly one bullet entry in that section' },

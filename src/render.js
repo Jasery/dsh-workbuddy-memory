@@ -136,8 +136,29 @@ export function renderSections({ cfg, probe, t, readFile }) {
     return parsed.topics.map((topic) => ({ source: key, name: topic.heading ?? t('unsectioned') }))
   }
 
-  const projectTopics = cfg.inject.project && probe.project.memoryExists
-    ? source('project', t('section.project'), probe.project.memoryPath, true) : (states.project = 'disabled', [])
+  let projectTopics = []
+  if (cfg.inject.project && probe.project.memoryExists) {
+    projectTopics = source('project', t('section.project'), probe.project.memoryPath, true)
+  } else if (
+    cfg.inject.project
+    && probe.project.memoryPath
+    && cfg.write?.enabled !== false
+    && cfg.write?.ensureLayout !== false
+    && !cfg.readOnly
+  ) {
+    // A new project has no memory file yet, so without this block the model
+    // only sees user memory and keeps filing project facts there. The first
+    // memory_append(target="project-memory") creates the directory and file;
+    // name that path here so the missing file is an invitation, not a dead end.
+    states.project = 'unavailable'
+    sections.push({
+      name: 'workbuddy-memory:project',
+      order: SECTION_ORDER.project,
+      text: `### ${t('section.project')}\n\n${t('projectMissing')}`,
+    })
+  } else {
+    states.project = 'disabled'
+  }
   const userTopics = cfg.inject.user && probe.user.memoryExists
     ? source('user', t('section.user'), probe.user.memoryPath, true) : (states.user = 'disabled', [])
 

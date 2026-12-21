@@ -10,6 +10,7 @@ import test from 'node:test'
 import { normalizeConfig } from '../src/config.js'
 import { probeEnvironment } from '../src/env.js'
 import { createTranslator } from '../src/locale.js'
+import { renderSections } from '../src/render.js'
 import { appendTool, editTool } from '../src/tools/write.js'
 import { readTool } from '../src/tools/read.js'
 import { searchTool } from '../src/tools/search.js'
@@ -441,6 +442,48 @@ test('memory_append bootstraps the memory directory only when ensureLayout is on
   const created = await on.tools.append.execute({ target: 'project-memory', section: 'A', text: 'x' }, onExec)
   assert.equal(created.ok, true)
   assert.match(readFileSync(join(onCwd, '.workbuddy', 'memory', 'MEMORY.md'), 'utf8'), /- x/)
+})
+
+test('a first project-memory append turns the missing-project hint into injected project memory', async () => {
+  const f = fixture()
+  const freshCwd = join(f.root, 'fresh-project')
+  mkdirSync(freshCwd, { recursive: true })
+  const freshExec = { agent: { session: { header: { cwd: freshCwd } } } }
+
+  const before = await f.tools.status.execute({}, freshExec)
+  assert.equal(before.warnings.some((line) => /项目记忆/.test(line)), true, 'status warns that project memory is missing')
+  const beforeSections = renderSections({ cfg: f.cfg, probe: probeEnvironment({ cfg: f.cfg, cwd: freshCwd, detail: true }), t })
+  assert.match(
+    beforeSections.find((section) => section.name === 'workbuddy-memory:project').text,
+    /memory_append\(target="project-memory"/,
+  )
+
+  const written = await f.tools.append.execute(
+    { target: 'project-memory', section: '常驻记忆', text: '本仓库用 Node 24 跑测试' },
+    freshExec,
+  )
+  assert.equal(written.ok, true)
+
+  const after = await f.tools.status.execute({}, freshExec)
+  assert.equal(after.warnings.some((line) => /项目记忆/.test(line)), false, 'the warning clears after creation')
+  const afterSections = renderSections({ cfg: f.cfg, probe: probeEnvironment({ cfg: f.cfg, cwd: freshCwd, detail: true }), t })
+  const project = afterSections.find((section) => section.name === 'workbuddy-memory:project')
+  assert.match(project.text, /本仓库用 Node 24 跑测试/)
+  assert.doesNotMatch(project.text, /当前项目还没有项目记忆/)
+  assert.equal(afterSections.states.project, 'layered')
+})
+
+test('write tool descriptions route project facts to project-memory instead of user-memory', () => {
+  const { tools } = fixture()
+  assert.match(tools.append.description, /project-memory for facts about this project\/repo/)
+  assert.match(tools.append.description, /do not fall back to user-memory just because project memory is missing/)
+  const appendTarget = tools.append.parameters.properties.target.description
+  assert.match(appendTarget, /project-memory: this project\/repo/)
+  assert.match(appendTarget, /created automatically on first append/)
+  assert.match(appendTarget, /never a fallback for a missing project memory/)
+  const editTarget = tools.edit.parameters.properties.target.description
+  assert.match(editTarget, /project-memory \(this project\/repo/)
+  assert.match(editTarget, /not a fallback for missing project memory/)
 })
 
 /** The host rejects a tool result with any undefined / non-finite / -0 field. */

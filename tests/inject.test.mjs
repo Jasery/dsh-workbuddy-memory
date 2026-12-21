@@ -206,7 +206,9 @@ test('first-turn snapshots are session-scoped, follow cwd/config changes and exp
   assert.match(project.text({ agent: { session: one } }), /第一版/)
   assert.match(project.text({ agent: { session: two } }), /第一版/)
   one.header.cwd = join(cwd, 'elsewhere')
-  assert.equal(project.text({ agent: { session: one } }), '')
+  const elsewhere = project.text({ agent: { session: one } })
+  assert.match(elsewhere, /当前项目还没有项目记忆/)
+  assert.match(elsewhere, /memory_append\(target="project-memory"/, 'a fresh cwd is told how to create project memory')
   one.header.cwd = cwd
   cfg.inject.project = false
   assert.equal(controller.lastAssembly(one), null, 'stale configuration snapshots are not reported')

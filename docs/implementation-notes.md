@@ -484,3 +484,16 @@ git tag -a v<version> -m "<标题>" && git push origin v<version>   # 触发 pub
 - 卡片样式追加在 `client.js` 的 CSS 中，沿用 DSH 主题变量（`--dsw-*` / `--dsh-content-font-*`），行高、字号和折叠交互对齐内置 Tool 行。
 - 新增 6 条客户端单测（`tests/client.test.mjs`）：slot 注册、status/search/read/diff 渲染、错误回退等；**全量 511 / 511 通过**（macOS Node 24.22.3）。
 - live 验证：修改后 DSH 的 client-hmr 自动重载了本地链接插件；`cordis_inspect`（client `Slots.listSubTree`, root `tool.call.toolview`）确认 5 个 key（`memory_status` / `memory_search` / `memory_read` / `memory_append` / `memory_edit`）的 occupant 均 `active: true`。随后调用 `memory_status` / `memory_search` / `memory_read` 生成新卡片数据；桌面端实际点击展开效果仍需人工目视确认。
+
+## 20. 项目记忆缺失时的写入路由（2026-12-21）
+
+问题：新项目没有 `<cwd>/.workbuddy/memory/MEMORY.md` 时，分层注入没有 `workbuddy-memory:project` 块，模型只看到 user-memory；同时工具描述没有规定 target 路由，仓库相关事实会持续写进 user-memory，项目记忆永远不被创建。
+
+修复：
+
+- `src/render.js`：当 `inject.project` 开启、cwd 有项目记忆路径、项目 MEMORY.md 尚不存在，且当前可写（`!readOnly`、`write.enabled`、`ensureLayout`）时，注入一个 `workbuddy-memory:project` 提示块，明确说明「当前项目还没有项目记忆；本项目事实用 `memory_append(target="project-memory", ...)` 新建，首次写入会自动创建目录和文件；不要因为文件不存在就写 user-memory」；state 记为 `unavailable`。只读、禁用写入或关闭 `ensureLayout` 时不发可执行提示。
+- `src/tools/status.js`：`memory_status` 在项目记忆缺失但可创建时增加 warning（`status.projectMissing`），`/memory status` 同样可见。
+- `src/tools/write.js`：`memory_append` / `memory_edit` 的工具描述与 `target` 参数描述补充路由：本项目/仓库特有事实 → `project-memory`（首次 append 自动创建）；当天过程 → `project-daily`；跨项目偏好/通用坑 → `user-memory`，并明确「不能因为项目记忆缺失就回退到 user-memory」。
+- `locale/zh.json` / `locale/en.json`：新增 `projectMissing`、`status.projectMissing`。
+- 测试：新增 3 条（`tests/render.test.mjs` 的语言/关闭条件，`tests/tools.test.mjs` 的首次写入闭环、工具描述路由），并更新缺失项目相关断言；**514 / 514 通过**。
+- 数据迁移：仓库专属记忆写入项目 `.workbuddy/memory/MEMORY.md`（`.workbuddy/` 在 `.gitignore`），用户记忆只保留跨项目通用的 DSH 0.3 卡片机制要点。

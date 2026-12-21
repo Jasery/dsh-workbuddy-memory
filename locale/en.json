@@ -7,6 +7,8 @@
   "command.memory.hint": "status | search <literal> (all memory) | read <target> [section]",
   "command.memory.usage": "Usage: /memory status | /memory search <literal> | /memory read <target> [section]",
   "section.project": "Project memory",
+  "projectMissing": "This project has no project memory file yet. Record long-lived facts about this project/repo with memory_append(target=\"project-memory\", ...); the first append creates the directory and file. Do not write project facts to user-memory just because project memory is missing.",
+  "status.projectMissing": "This project has no project memory yet (memory_append target=project-memory creates it on first write)",
   "section.rules": "Memory writing rules",
   "section.user": "User memory",
   "section.profile": "User profile",

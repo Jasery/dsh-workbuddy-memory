@@ -66,12 +66,53 @@ test('the project block carries the file body under its label', () => {
   assert.match(project.text, /用简体中文/)
 })
 
-test('a missing or empty file contributes nothing', () => {
+test('a missing project file gets a creation hint while a blank file contributes nothing', () => {
   const missing = fixture({ project: undefined, user: undefined })
-  assert.deepEqual(names(renderSections({ cfg: missing.cfg, probe: missing.probe, t })), ['workbuddy-memory:rules'])
+  const missingSections = renderSections({ cfg: missing.cfg, probe: missing.probe, t })
+  assert.deepEqual(names(missingSections), ['workbuddy-memory:project', 'workbuddy-memory:rules'])
+  const hint = missingSections.find((section) => section.name === 'workbuddy-memory:project').text
+  assert.match(hint, /当前项目还没有项目记忆/)
+  assert.match(hint, /memory_append\(target="project-memory"/)
+  assert.match(hint, /user-memory/, 'the hint says not to fall back to user memory')
+  assert.equal(missingSections.states.project, 'unavailable')
 
   const blank = fixture({ project: '   \n\n', user: '  \n' })
   assert.deepEqual(names(renderSections({ cfg: blank.cfg, probe: blank.probe, t })), ['workbuddy-memory:rules'])
+})
+
+test('the missing-project hint follows the active language and stays out of read-only or unable-to-create sessions', () => {
+  const en = createTranslator('en')
+  const missing = fixture({ project: undefined, user: '# User\n\n## 常驻记忆\n- ucore\n' })
+  const english = renderSections({ cfg: missing.cfg, probe: missing.probe, t: en })
+  const hint = english.find((section) => section.name === 'workbuddy-memory:project').text
+  assert.match(hint, /^### Project memory/)
+  assert.match(hint, /memory_append\(target="project-memory"/)
+  assert.match(hint, /first append creates/)
+  assert.doesNotMatch(hint, /当前项目/)
+
+  for (const config of [
+    { readOnly: true },
+    { write: { enabled: false } },
+    { write: { ensureLayout: false } },
+    { inject: { mode: 'layered', project: false } },
+  ]) {
+    const off = fixture({ project: undefined, user: '# User\n\n## 常驻记忆\n- ucore\n', config })
+    const sections = renderSections({ cfg: off.cfg, probe: off.probe, t })
+    assert.equal(
+      names(sections).includes('workbuddy-memory:project'),
+      false,
+      `${JSON.stringify(config)}: no create-with-memory_append hint when that cannot work`,
+    )
+    if (config.inject) assert.equal(sections.states.project, 'disabled')
+  }
+
+  const noCwd = fixture({ project: undefined })
+  const withoutCwd = probeEnvironment({ cfg: noCwd.cfg, cwd: null, detail: true })
+  assert.equal(
+    names(renderSections({ cfg: noCwd.cfg, probe: withoutCwd, t })).includes('workbuddy-memory:project'),
+    false,
+    'no working directory means no project-memory hint either',
+  )
 })
 
 test('per-block switches remove exactly one block', () => {
